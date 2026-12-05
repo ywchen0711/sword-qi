@@ -3,6 +3,10 @@
 //     times: numbers (scene time), 'title' (the title screen with the picker), 'play' (plays it through)
 //     --pick=H,V   choose the swordsman H and the opponent V (0-based) through window.__sq.pick
 //     --q=...      extra URL query for the page (h= and v= also pick, 1-based or by id)
+//     --move=N     the finishing move N (1-based) through window.__sq.move
+//   node tools/shots.mjs moves [--pick=H,V]
+//     four moments of each of the twenty moves (wind-up, the effect at its height, the hit, after) at 1280x720:
+//     shots/moves/*.png and the contact sheets shots/contact_moves_1.png (moves 1-10) and _2.png (11-20)
 //   node tools/shots.mjs roster
 //     every swordsman in the shoulder pose and mid-attack, every opponent standing, with his head cut and fallen,
 //     at 1280x720: shots/roster/*.png, and the contact sheets of them all: shots/contact_*.png
@@ -17,9 +21,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 mkdirSync(join(ROOT, 'shots'), { recursive: true });
 const args = process.argv.slice(2), pos = args.filter((a) => !a.startsWith('--'));
 const flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
-const roster = pos[0] === 'roster';
-const times = (roster ? '' : pos[0] || 'title,1.5,5.5,8.0,8.6,9.24,9.34,9.5,10.6,11.0,12.4,15.5').split(',').filter(Boolean);
-const [vw, vh] = (roster ? '1280x720' : pos[1] || '1280x720').split('x').map(Number), dpr = Number(pos[2] || 1);
+const roster = pos[0] === 'roster', movesMode = pos[0] === 'moves', batch = roster || movesMode;
+const times = (batch ? '' : pos[0] || 'title,1.5,5.5,8.0,8.6,9.24,9.34,9.5,10.6,11.0,12.4,15.5').split(',').filter(Boolean);
+const [vw, vh] = (batch ? '1280x720' : pos[1] || '1280x720').split('x').map(Number), dpr = Number(pos[2] || 1);
 const tag = flags.out ? `${flags.out}_` : '', sizeTag = pos[2] ? `_${vw}x${vh}` : '';
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(); await p.setViewport({ width: vw, height: vh, deviceScaleFactor: dpr, isMobile: dpr > 1, hasTouch: dpr > 1 });
@@ -35,6 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await p.goto('http://sq.test/index.html' + (flags.q ? '?' + flags.q : ''), { waitUntil: 'load' });
 await sleep(1200);
 if (flags.pick) { const [h, v] = String(flags.pick).split(',').map(Number); await p.evaluate((h, v) => window.__sq.pick(h, v), h, v); }
+if (flags.move) await p.evaluate((m) => window.__sq.move(m - 1), Number(flags.move));
 for (const tm of times) {
   if (tm === 'title') { await p.evaluate(() => window.__sq.picker()); await sleep(700); await p.screenshot({ path: join(ROOT, `shots/${tag}title${sizeTag}.png`) }); continue; }
   if (tm === 'play') { await p.click('#play'); await sleep(17000); await p.screenshot({ path: join(ROOT, `shots/${tag}played${sizeTag}.png`) }); continue; }
@@ -43,6 +48,27 @@ for (const tm of times) {
   await p.screenshot({ path: join(ROOT, `shots/${tag}t_${tm}${sizeTag}.png`) });
 }
 
+// contact sheets, laid out on a blank page
+const sheet = async (name, list, cols, scale, title) => {
+  await p.setViewport({ width: 800, height: 600 });
+  await p.setContent('<body style="margin:0;background:#0b0d14"><canvas id="c"></canvas></body>');
+  const dims = await p.evaluate(async (list, cols, scale, title) => {
+    const ims = await Promise.all(list.map(([, src]) => new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = src; })));
+    const pad = 8, lab = 24, top = 40, cw = Math.max(...ims.map((m) => m.width)) * scale, ch = Math.max(...ims.map((m) => m.height)) * scale;
+    const rows = Math.ceil(list.length / cols), c = document.getElementById('c');
+    c.width = cols * (cw + pad) + pad; c.height = top + rows * (ch + lab + pad) + pad;
+    const g = c.getContext('2d'); g.fillStyle = '#0b0d14'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = scale >= 1; g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#f6eedc'; g.font = '20px "Microsoft JhengHei", sans-serif'; g.fillText(title, pad, 27);
+    list.forEach(([label], i) => {
+      const x = pad + (i % cols) * (cw + pad), y = top + Math.floor(i / cols) * (ch + lab + pad);
+      g.fillStyle = '#c9b48a'; g.font = '16px "Microsoft JhengHei", sans-serif'; g.fillText(label, x + 2, y + 17);
+      g.drawImage(ims[i], x, y + lab, ims[i].width * scale, ims[i].height * scale);
+    });
+    return [c.width, c.height];
+  }, list, cols, scale, title);
+  await p.setViewport({ width: dims[0], height: dims[1] });
+  await (await p.$('#c')).screenshot({ path: join(ROOT, `shots/${name}.png`) });
+};
 if (roster) {
   // crops of the 1280x720 view (4 screen pixels per scene pixel; 8 in the close-up while he speaks)
   mkdirSync(join(ROOT, 'shots/roster'), { recursive: true });
@@ -66,33 +92,28 @@ if (roster) {
     tiles.cut.push([label, await crop(11.62, { x: 200, y: 86, width: 1000, height: 548 }, `villain${j + 1}_cut`, [2, 230, 120])]);
     tiles.down.push([label, await crop(12.6, { x: 200, y: 280, width: 1000, height: 354 }, `villain${j + 1}_down`, [2, 230, 120])]);
   }
-  // contact sheets, laid out on a blank page
-  const sheet = async (name, list, cols, scale, title) => {
-    await p.setViewport({ width: 800, height: 600 });
-    await p.setContent('<body style="margin:0;background:#0b0d14"><canvas id="c"></canvas></body>');
-    const dims = await p.evaluate(async (list, cols, scale, title) => {
-      const ims = await Promise.all(list.map(([, src]) => new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = src; })));
-      const pad = 8, lab = 24, top = 40, cw = Math.max(...ims.map((m) => m.width)) * scale, ch = Math.max(...ims.map((m) => m.height)) * scale;
-      const rows = Math.ceil(list.length / cols), c = document.getElementById('c');
-      c.width = cols * (cw + pad) + pad; c.height = top + rows * (ch + lab + pad) + pad;
-      const g = c.getContext('2d'); g.fillStyle = '#0b0d14'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
-      g.fillStyle = '#f6eedc'; g.font = '20px "Microsoft JhengHei", sans-serif'; g.fillText(title, pad, 27);
-      list.forEach(([label], i) => {
-        const x = pad + (i % cols) * (cw + pad), y = top + Math.floor(i / cols) * (ch + lab + pad);
-        g.fillStyle = '#c9b48a'; g.font = '16px "Microsoft JhengHei", sans-serif'; g.fillText(label, x + 2, y + 17);
-        g.drawImage(ims[i], x, y + lab, ims[i].width * scale, ims[i].height * scale);
-      });
-      return [c.width, c.height];
-    }, list, cols, scale, title);
-    await p.setViewport({ width: dims[0], height: dims[1] });
-    await (await p.$('#c')).screenshot({ path: join(ROOT, `shots/${name}.png`) });
-  };
   const all = [...tiles.heroes.map(([l, s]) => ['劍客 ' + l, s]), ...tiles.villains.map(([l, s]) => ['對手 ' + l, s])];
   await sheet('contact_all', all, 7, 0.45, '劍氣 Sword Qi — 十劍客 (肩扛劍) · 十對手與原版骷髏兵 (等待)');
   await sheet('contact_attack', tiles.attack, 2, 0.5, '劍客 — 出劍、劍氣命中 (t=9.74, hit-stop)');
   await sheet('contact_cut', tiles.cut, 4, 0.4, '對手 — 斷首 (world t≈11.2)');
   await sheet('contact_down', tiles.down, 4, 0.4, '對手 — 倒地 (t=12.6)');
   writeFileSync(join(ROOT, 'shots/roster/cast.json'), JSON.stringify(cast, null, 1));
+}
+if (movesMode) {
+  mkdirSync(join(ROOT, 'shots/moves'), { recursive: true });
+  const list = await p.evaluate(() => window.__sq.moves), tiles = [];
+  const clip = { x: 0, y: 86, width: 1280, height: 548 };
+  for (let m = 0; m < list.length; m++) {
+    const peek = await p.evaluate((m) => { window.__sq.move(m); return window.__sq.times.peek; }, m);
+    for (let j = 0; j < peek.length; j++) {
+      await p.evaluate((t) => window.__sq.seek(t), peek[j]); await sleep(90);
+      const buf = await p.screenshot({ clip, path: join(ROOT, `shots/moves/m${String(m + 1).padStart(2, '0')}_${j + 1}.png`) });
+      tiles.push([j === 0 ? `${m + 1}. ${list[m][1]}  (t ${peek[j]})` : `t ${peek[j]}`, 'data:image/png;base64,' + Buffer.from(buf).toString('base64')]);
+    }
+  }
+  const half = tiles.length / 2;
+  await sheet('contact_moves_1', tiles.slice(0, half), 4, 0.4, '劍氣 招式 1–10 — 起手 · 招式最盛 · 命中 · 之後');
+  await sheet('contact_moves_2', tiles.slice(half), 4, 0.4, '劍氣 招式 11–20 — 起手 · 招式最盛 · 命中 · 之後');
 }
 console.log('errors', errors.slice(0, 10));
 await b.close();

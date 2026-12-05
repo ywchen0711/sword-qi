@@ -94,6 +94,80 @@ export function drum(p = 0.8) { // a taiko-ish hit for the cuts of the scene
 }
 export function click() { if (!ac) return; const t = now(); tone('square', 2400, 1200, t, 0.03, 0.08, 0.001); tone('sine', 1320, 1300, t + 0.03, 0.3, 0.05, 0.002); }
 
+// ---- the finishing moves' own sounds (js/moves.js)
+const rand = Math.random;
+export function clang(p = 0.5) { // steel on steel: inharmonic partials and a bright transient
+  if (!ac) return; const t = now();
+  [[820, 1], [1233, 0.7], [1945, 0.5], [2712, 0.35], [3530, 0.2]].forEach(([f, k]) => tone('sine', f, f * 0.997, t, 0.9 * (1.2 - k * 0.5), 0.12 * p * k, 0.002));
+  const s = noiseSrc(t, 0.08), hp = filt('highpass', 3000), g = ac.createGain(); env(g, t, 0.4 * p, 0.001, 0.07); chain(s, hp, g, master);
+}
+export function tick(p = 0.3) { if (!ac) return; const t = now(); tone('square', 3200 + rand() * 1500, 1800, t, 0.03, 0.05 * p / 0.3, 0.001); tone('sine', 5200 + rand() * 900, 5000, t, 0.12, 0.05 * p / 0.3, 0.001); }
+export function chime(f = 1760, p = 0.12) { if (!ac) return; const t = now(); tone('sine', f, f, t, 1.4, p, 0.004); tone('sine', f * 2.76, f * 2.76, t, 0.6, p * 0.35, 0.003); tone('sine', f * 5.4, f * 5.4, t, 0.3, p * 0.15, 0.002); }
+export function shimmer(n = 5, base = 1320) { if (!ac) return; for (let i = 0; i < n; i++) setTimeout(() => chime(base * Math.pow(1.26, i), 0.06), i * 45); }
+export function rumble(dur = 1.6, p = 0.5) {
+  if (!ac) return; const t = now(), s = noiseSrc(t, dur), lp = filt('lowpass', 160, 0.7), g = ac.createGain(); env(g, t, p, 0.05, dur); chain(s, lp, g, master);
+  tone('sine', 55, 32, t, dur, p * 0.6, 0.05);
+}
+export function boom(p = 0.9) { if (!ac) return; const t = now(); tone('sine', 70, 24, t, 1.1, p, 0.003); const s = noiseSrc(t, 0.8), lp = filt('lowpass', 300), g = ac.createGain(); env(g, t, p * 0.7, 0.004, 0.75); chain(s, lp, g, master); }
+export function thunder() { // the crack overhead, then the roll
+  if (!ac) return; const t = now();
+  const s = noiseSrc(t, 0.3), hp = filt('highpass', 1200), g = ac.createGain(); env(g, t, 1.0, 0.001, 0.25); chain(s, hp, g, master);
+  const s2 = noiseSrc(t, 0.4), bp = filt('bandpass', 600, 0.6), g2 = ac.createGain(); env(g2, t, 0.7, 0.002, 0.35); chain(s2, bp, g2, master);
+  rumble(2.2, 0.6);
+}
+export function zap(dur = 0.35) { // electricity: a buzzing square, chopped by noise
+  if (!ac) return; const t = now(), o = ac.createOscillator(), g = ac.createGain(), f = filt('bandpass', 2400, 0.8); o.type = 'square';
+  o.frequency.setValueAtTime(110, t); for (let i = 1; i < 12; i++) o.frequency.setValueAtTime(80 + rand() * 160, t + (i / 12) * dur);
+  env(g, t, 0.18, 0.005, dur); chain(o, f, g, master); o.start(t); o.stop(t + dur + 0.1);
+  crackle(dur, 0.25);
+}
+export function crackle(dur = 0.5, p = 0.2) { // a scatter of tiny clicks (sparks, frost, embers)
+  if (!ac) return; const t = now(), n = Math.round(dur * 40);
+  for (let i = 0; i < n; i++) { const t0 = t + rand() * dur, s = noiseSrc(t0, 0.02), hp = filt('highpass', 2500 + rand() * 4000), g = ac.createGain(); env(g, t0, p * (0.3 + rand() * 0.7), 0.001, 0.012); chain(s, hp, g, master); }
+}
+export function iceCrack(p = 0.5) { if (!ac) return; const t = now(); const s = noiseSrc(t, 0.06), hp = filt('highpass', 4000), g = ac.createGain(); env(g, t, p, 0.001, 0.05); chain(s, hp, g, master); tone('sine', 2900 + rand() * 600, 2500, t, 0.25, p * 0.12, 0.001); }
+export function freeze() { // the crust of ice closing over him
+  if (!ac) return; const t = now(); crackle(0.35, 0.35); tone('sine', 1800, 3600, t, 0.35, 0.06, 0.01); tone('triangle', 900, 1800, t, 0.3, 0.05, 0.01);
+}
+export function shatter() { // glass-bright pieces scattering
+  if (!ac) return; const t = now();
+  const s = noiseSrc(t, 0.5), hp = filt('highpass', 3000), g = ac.createGain(); env(g, t, 0.7, 0.002, 0.45); chain(s, hp, g, master);
+  for (let i = 0; i < 14; i++) { const f = 2400 + rand() * 4800; tone('sine', f, f * 0.98, t + rand() * 0.25, 0.15 + rand() * 0.3, 0.04, 0.001); }
+  boom(0.4);
+}
+export function flame(dur = 0.9, p = 0.6) { // a roar of fire
+  if (!ac) return; const t = now(), s = noiseSrc(t, dur), lp = filt('lowpass', 700, 0.8), g = ac.createGain();
+  lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(1600, t + dur * 0.3); lp.frequency.exponentialRampToValueAtTime(400, t + dur);
+  env(g, t, p, dur * 0.2, dur * 0.8); chain(s, lp, g, master); crackle(dur, 0.18);
+}
+export function whirl(dur = 1.0, p = 0.4) { // wind spun round: a band of noise swinging up and down
+  if (!ac) return; const t = now(), s = noiseSrc(t, dur), f = filt('bandpass', 700, 2.5), g = ac.createGain();
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.setValueAtTime(5, t); lfo.frequency.linearRampToValueAtTime(14, t + dur); lg.gain.value = 450; chain(lfo, lg, f.frequency); lfo.start(t); lfo.stop(t + dur + 0.1);
+  env(g, t, p, dur * 0.3, dur * 0.7); chain(s, f, g, master);
+}
+export function sweep(dur = 0.7) { // a thin bright ring drawn out long: a line of qi across the world
+  if (!ac) return; const t = now(); tone('sine', 2600, 5200, t, dur, 0.09, 0.01); tone('sine', 3900, 7400, t, dur * 0.8, 0.04, 0.01);
+  const s = noiseSrc(t, dur), hp = filt('highpass', 6000), g = ac.createGain(); env(g, t, 0.18, 0.01, dur); chain(s, hp, g, master);
+}
+export function needle() { if (!ac) return; const t = now(); tone('sine', 6600, 6500, t, 1.2, 0.09, 0.001); tone('sine', 9900, 9800, t, 0.5, 0.04, 0.001); tone('square', 4000, 800, t, 0.02, 0.06, 0.001); }
+export function rise(dur = 0.6, f0 = 400, f1 = 3200, p = 0.05) { if (!ac) return; const t = now(); tone('sine', f0, f1, t, dur, p, dur * 0.8); tone('sine', f0 * 1.5, f1 * 1.5, t, dur, p * 0.5, dur * 0.8); }
+export function growl(dur = 0.9) { // the qi-dragon's roar: a low saw with a wide vibrato, through a closing filter
+  if (!ac) return; const t = now(), o = ac.createOscillator(), g = ac.createGain(), f = filt('lowpass', 900, 3); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(140, t + dur * 0.4); o.frequency.linearRampToValueAtTime(60, t + dur);
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 18; lg.gain.value = 18; chain(lfo, lg, o.frequency); lfo.start(t); lfo.stop(t + dur + 0.1);
+  f.frequency.setValueAtTime(400, t); f.frequency.linearRampToValueAtTime(1800, t + dur * 0.4); f.frequency.linearRampToValueAtTime(300, t + dur);
+  env(g, t, 0.25, dur * 0.25, dur * 0.75); chain(o, f, g, master); o.start(t); o.stop(t + dur + 0.1);
+  whoosh(dur, 200, 1400, 0.3);
+}
+export function splash() { // a loaded brush slapped across paper
+  if (!ac) return; const t = now(), s = noiseSrc(t, 0.35), f = filt('bandpass', 500, 0.9), g = ac.createGain();
+  f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.3); env(g, t, 0.7, 0.008, 0.3); chain(s, f, g, master);
+  for (let i = 0; i < 6; i++) { const t0 = t + 0.05 + rand() * 0.3; tone('sine', 900 + rand() * 600, 300, t0, 0.05, 0.05, 0.002); }
+}
+export function spinBlade(dur = 0.9) { // a thrown blade whirring round: whooshes coming faster
+  if (!ac) return; for (let i = 0; i < 9; i++) setTimeout(() => whoosh(0.09, 900, 3000, 0.22), i * dur * 1000 / 9);
+}
+
 // ---- the spoken line (zh-TW / zh-HK voice when the browser has one)
 let voice = null;
 function pickVoice() {

@@ -10,11 +10,11 @@ body.ready #start { opacity: 1; }
 #start .sub { letter-spacing: 0.35em; font-size: clamp(11px, 2vh, 18px); color: #a9b8d4; }
 #start .hint { font-size: clamp(11px, 1.7vh, 15px); color: #7f8ba3; }
 button { font: inherit; cursor: pointer; }
-#play, #replay, #swap, #rand { margin-top: 1vh; padding: 0.7em 1.6em; font-size: clamp(15px, 2.6vh, 24px); color: #f6eedc; background: rgba(120, 10, 20, 0.55);
+#play, #replay, #swap, #rand, #nextmove { margin-top: 1vh; padding: 0.7em 1.6em; font-size: clamp(15px, 2.6vh, 24px); color: #f6eedc; background: rgba(120, 10, 20, 0.55);
   border: 1px solid rgba(255, 210, 190, 0.55); border-radius: 2px; letter-spacing: 0.12em; box-shadow: 0 0 24px rgba(190, 20, 30, 0.45);
   font-family: "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", Georgia, serif; }
-#play:hover, #replay:hover, #swap:hover { background: rgba(160, 20, 30, 0.75); }
-#rand, #swap { background: rgba(10, 16, 34, 0.6); border-color: rgba(190, 205, 235, 0.45); box-shadow: none; }
+#play:hover, #replay:hover, #swap:hover, #nextmove:hover { background: rgba(160, 20, 30, 0.75); }
+#rand, #swap, #nextmove { background: rgba(10, 16, 34, 0.6); border-color: rgba(190, 205, 235, 0.45); box-shadow: none; }
 #rand:hover { background: rgba(30, 44, 80, 0.8); }
 #start .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 #endbtns { position: fixed; left: 50%; bottom: max(2.2vh, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 12px; animation: rise 0.6s ease-out; white-space: nowrap; }
@@ -33,13 +33,21 @@ button { font: inherit; cursor: pointer; }
 .card .nm { font: 15px "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", "Noto Serif TC", serif; color: #c9b48a; letter-spacing: 0.15em; }
 .card[data-side="v"] .ttl { text-shadow: 0 0 8px rgba(120, 30, 160, 0.8); }
 .vs { font: 700 22px "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", serif; color: #b0141f; text-shadow: 0 0 6px #000; }
+/* the move: a wider card under the pair, its little looping preview, its name and one line about it */
+.card.mv { grid-template-columns: 44px auto minmax(0, 1fr) 44px; width: min(560px, 100%); box-sizing: border-box; }
+.card .ico { width: 128px; height: 72px; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; border: 1px solid rgba(190, 205, 235, 0.15); }
+.card .desc { font: 13px "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", "Noto Serif TC", serif; color: #b8c2d6; line-height: 1.3; margin-top: 2px; }
+.card.mv .ttl { letter-spacing: 0.12em; text-shadow: 0 0 8px rgba(40, 120, 255, 0.8); }
 @media (min-width: 1000px) and (min-height: 640px) { .card .por { width: 180px; height: 156px; } .card { grid-template-columns: 44px auto 8.5em 44px; } .card .ttl { font-size: 22px; } }
-@media (max-width: 760px) and (orientation: portrait) { #picker { flex-direction: column; gap: 4px; } }
+@media (max-width: 760px) and (orientation: portrait) { #picker { flex-direction: column; gap: 4px; } .card.mv { width: auto; max-width: 100%; } .card .ico { width: 96px; height: 54px; } }
 @media (max-height: 460px) { #start { gap: 1.2vh; } #start .title { font-size: 42px; } #start .sub, #start .hint { display: none; } .card .por { width: 90px; height: 78px; }
-  #play, #rand { padding: 0.45em 1.2em; margin-top: 0; } }
+  #play, #rand { padding: 0.45em 1.2em; margin-top: 0; } .card .ico { width: 96px; height: 54px; } .card.mv { padding: 3px 6px; } .card .desc { font-size: 12px; }
+  #endbtns button { padding: 0.45em 1em; } }
 @media (hover: none) { .keys { display: none; } }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #snd { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 22px;
   background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%; color: #fff; z-index: 5; }
 #credit { position: fixed; left: 10px; bottom: max(6px, env(safe-area-inset-bottom)); font-size: 11px; color: #5d6780; text-decoration: none; z-index: 5; }
 #credit:hover { color: #9aa6c0; }
+@media (max-width: 600px) { #endbtns .en { display: none; } #endbtns { gap: 8px; } #endbtns button { padding: 0.6em 1em; } }
+@media (max-width: 600px) { #endbtns { bottom: max(30px, env(safe-area-inset-bottom)); } }

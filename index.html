@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>劍氣 Sword Qi</title>
-<meta name="description" content="A short pixel-art scene: pick one of ten swordsmen and one of ten villains; the swordsman rests his blade on his shoulder, speaks one line, and lets the sword-qi fly. Art from Moonshadow Castle II.">
+<meta name="description" content="A short pixel-art scene: pick one of ten swordsmen, one of ten villains and one of twenty finishing moves; the swordsman rests his blade on his shoulder, speaks one line, and strikes. Art from Moonshadow Castle II.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -28,18 +28,25 @@
       <button class="arr" type="button" data-d="1" aria-label="下一位對手">▶</button>
     </div>
   </div>
+  <div class="card mv" data-side="m">
+    <button class="arr" type="button" data-d="-1" aria-label="上一招">◀</button>
+    <canvas class="ico" width="64" height="36"></canvas>
+    <div class="who"><div class="role">招式 <span class="num"></span></div><div class="ttl"></div><div class="desc"></div></div>
+    <button class="arr" type="button" data-d="1" aria-label="下一招">▶</button>
+  </div>
   <div class="row">
     <button id="rand" type="button">隨機　Random</button>
     <button id="play" type="button">▶ 點擊播放　Play</button>
   </div>
-  <div class="hint">有聲音 · with sound<span class="keys"> · ←→ 劍客　↑↓ 對手</span></div>
+  <div class="hint">有聲音 · with sound<span class="keys"> · ←→ 劍客　↑↓ 對手　Q E 招式</span></div>
 </div>
 <button id="snd" type="button" aria-label="Sound on / off" title="Sound on / off">🔊</button>
 <div id="endbtns" hidden>
-  <button id="replay" type="button">再看一次　Replay</button>
-  <button id="swap" type="button">換人　Change</button>
+  <button id="replay" type="button">再看一次<span class="en">　Replay</span></button>
+  <button id="nextmove" type="button">換招<span class="en">　Next move</span></button>
+  <button id="swap" type="button">換人<span class="en">　Change</span></button>
 </div>
 <a id="credit" href="CREDITS.md" target="_blank" rel="noopener">Art &amp; music: open packs (CC0 / CC-BY) — credits</a>
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>
