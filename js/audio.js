@@ -30,6 +30,21 @@ export function setMuted(m) {
 export function musicStart() { if (!music) return; try { music.currentTime = 0; } catch (e) { /* not loaded yet */ } music.volume = 0; music.play().catch(() => {}); }
 export function musicVolume(v) { if (music) music.volume = Math.max(0, Math.min(1, v)); }
 export function stopAll() { if (music) music.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+// the story's music: one looping track per chapter (assets/music/, see CREDITS.md), faded across; it takes the place of
+// the duel's loop in the same <audio> slot, so the mute button covers it too
+let track = '', fade = null;
+export function musicTrack(src, vol = 0.5) {
+  if (!ac && !music) return;
+  if (src === track && music && !music.paused) { musicVolume(vol); return; }
+  const old = music; track = src;
+  music = new Audio(src); music.loop = true; music.muted = muted; music.volume = 0; music.play().catch(() => {});
+  clearInterval(fade); let k = 0;
+  fade = setInterval(() => { k = Math.min(1, k + 0.05); if (old) old.volume = Math.max(0, (1 - k) * old.volume); music.volume = vol * k; if (k >= 1) { clearInterval(fade); if (old) old.pause(); } }, 50);
+}
+export function musicStop() { // and back to the duel's own loop for the free duel
+  clearInterval(fade); track = ''; if (music) music.pause();
+  if (ac || music) { music = new Audio('assets/music/dark_loop.mp3'); music.preload = 'auto'; music.muted = muted; }
+}
 
 // ---- building blocks
 const now = () => ac.currentTime;

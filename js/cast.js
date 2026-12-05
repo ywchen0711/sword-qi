@@ -247,7 +247,18 @@ const ACC = {
     R(g, x - 3, y + 4, 6, 2, M); R(g, x - 3, y + 4, 6, 1, L);
     for (let i = 1; i <= (o.len || 8); i++) R(g, x - 3 - i, y + 5 + i * 0.4 + Math.sin(a * 5 + i * 0.7) * Math.min(i, 5) * 0.3, 1, i < 6 ? 2 : 1, i % 3 ? M : L);
   } },
-  gourd: { layer: 'back', draw(g, x, y, o) { // a wine gourd slung at his hip
+  blindfold: { layer: 'head', face: true, draw(g, x, y, o, a) { // a band of cloth over the eyes, its ends lifting in the wind
+    const [M, L] = o.c;
+    R(g, x - 6, y - 1, 10, 2, M); R(g, x - 2, y - 1, 6, 1, L);
+    for (let k = 0; k < 2; k++) for (let i = 1; i <= 6; i++) px(g, x - 6 - i, y - 1 + k + i * 0.3 + Math.sin(a * 4 + i * 0.7 + k * 1.3) * Math.min(i, 4) * 0.3, k ? M : L);
+  } },
+  longbeard: { layer: 'head', face: true, draw(g, x, y, o, a) { // an old man's long beard, stirring
+    const [M, D] = o.c, s = Math.round(Math.sin(a * 1.5) * 0.6);
+    rows(g, x, y, [[1, 0, 2], [2, -2, 3], [3, -2, 3], [4, -1, 3], [5, -1, 2], [6, 0, 2], [7, 0, 2]], M);
+    R(g, x + s, y + 8, 2, 1, M); R(g, x + s, y + 9, 1, 1, M); dots(g, x, y, [[-1, 4], [0, 6], [1, 7], [3, 2], [1, 3]], D);
+    rows(g, x, y, [[-1, 3, 4]], M);   // the white brow
+  } },
+    gourd: { layer: 'back', draw(g, x, y, o) { // a wine gourd slung at his hip
     const [L, M, D, cord] = o.c;
     R(g, x - 10, y + 13, 2, 2, M); px(g, x - 10, y + 13, L);
     rows(g, x, y, [[15, -10, -9], [16, -11, -8], [17, -12, -7], [18, -12, -7], [19, -11, -8]], M);
@@ -367,6 +378,36 @@ export const VILLAINS = [
     acc: [['turban', { c: ['#f6e6c0', '#d4ba88', '#947a4c', '#d02030'] }], ['mask', { c: ['#a88a5a', '#c8ac78'] }]],
     pose: 'side', blade: { len: 30, w: 2, curve: 5, edge: '#fff4e0', body: '#c8b090', guard: '#c09040', gw: 2, hilt: 4, grip: '#3a2814' } }),
   V({ id: 'skel', name: '無名枯骨', title: '荒塚骷髏兵', look: '月影城的骷髏兵（原版）', skel: true }),
+];
+
+// the five guardians of 劇情 story mode (js/story.js): villains of the same make, each with a colour of qi for his own
+// technique. (Not in the free-duel picker.)
+export const GUARDIANS = [
+  V({ id: 'qin', name: '秦望日', title: '東嶽守護者', look: '白髮長鬚、束髻木簪，赭黃道袍，古銅長劍垂地；朝陽金色劍氣',
+    pal: { hair: ['#ffffff', '#d8d8e0', '#9a9aa8'], skin: ['#f4c8a0', '#c89070', '#8a5a40'], cloak: ['#e8a040', '#a8601e', '#844814'], metal: ['#ffe8a8', '#c8a050', '#8a6a28', '#5e4818'], leather: ['#5a3a1a', '#5a3a1a'], cloth: ['#2a1a0c', '#6a4a24', '#b08850'], eye: '#ffe0a0' },
+    acc: [['longhair', { c: ['#ffffff', '#d8d8e0', '#9a9aa8'], len: 10 }], ['cap', { c: ['#ffffff', '#d8d8e0', '#9a9aa8'] }], ['topknot', { c: ['#ffffff', '#c8c8d4'], pin: '#8a5a28' }], ['longbeard', { c: ['#f4f4f8', '#b8b8c4'] }]],
+    pose: 'down', blade: { len: 34, w: 2, curve: 0, edge: '#fff6e0', body: '#d0a860', guard: '#c8a050', gw: 2, hilt: 5, grip: '#5a3a1a', pommel: '#ffe8a8', glow: '#ffb040', tassel: '#e8a040' },
+    qi: { dark: '#7a3a00', mid: '#ffb43a', outer: '#ff8a1a', light: '#ffe6a8', spark: '#fff6d8' } }),
+  V({ id: 'bai', name: '白千仞', title: '西嶽守護者', look: '黑長馬尾、赤紅長圍巾，霜白袍黑甲，高舉細長劍；血色劍氣',
+    pal: { hair: ['#5a5a6a', '#2e2e3a', '#18181f'], skin: ['#f6d4b8', '#d09c7c', '#94644c'], cloak: ['#f0eee8', '#b8b4ac', '#8e8a84'], metal: ['#b8bcc8', '#5e6272', '#3a3e4a', '#262a34'], leather: ['#1a1a22', '#1a1a22'], cloth: ['#141418', '#3a3a44', '#7a7a86'], eye: '#ff4a4a' },
+    acc: [['ponytail', { c: ['#5a5a6a', '#2e2e3a', '#18181f'], len: 16 }], ['cap', { c: ['#5a5a6a', '#2e2e3a', '#18181f'] }], ['scarf', { c: ['#c81a2a', '#ff4a4a'], len: 14 }]],
+    pose: 'high', blade: { len: 40, w: 1, curve: 0, edge: '#ffffff', body: '#c8ccd8', guard: '#3a3e4a', gw: 2, hilt: 6, grip: '#1a1a22', wrap: '#c81a2a' },
+    qi: { dark: '#5a0010', mid: '#ff3a4a', outer: '#c8102a', light: '#ffc0c0', spark: '#ffe0e0' } }),
+  V({ id: 'su', name: '蘇聽雨', title: '南嶽守護者', look: '黑長髮、素白蒙眼布，青竹色長衫，細劍斜指；雨絲青色劍氣',
+    pal: { hair: ['#5a6a66', '#2e3a38', '#1a2220'], skin: ['#fbe6d6', '#dcb4a0', '#a07a6a'], cloak: ['#6ac8a0', '#2e7a62', '#225e4a'], metal: ['#e0f4ec', '#9cbcb0', '#5e7e72', '#42584e'], leather: ['#1e3028', '#1e3028'], cloth: ['#10201a', '#2e4a40', '#6a9080'], eye: '#c8fff0' },
+    acc: [['longhair', { c: ['#5a6a66', '#2e3a38', '#1a2220'], len: 16 }], ['cap', { c: ['#5a6a66', '#2e3a38', '#1a2220'] }], ['sidelock', { c: ['#5a6a66', '#2e3a38'] }], ['topknot', { c: ['#7a8a86', '#4a5a56'], pin: '#e8f8f0' }], ['blindfold', { c: ['#e8ece8', '#ffffff'] }], ['lips', { c: '#c84a5a' }]],
+    pose: 'guard', blade: { len: 36, w: 1, curve: 0, edge: '#ffffff', body: '#bfeee0', guard: '#9cbcb0', gw: 1.5, hilt: 5, grip: '#1e3028', glow: '#6affd0', tassel: '#e8f8f0' },
+    qi: { dark: '#0a4a3a', mid: '#6af0c8', outer: '#20b890', light: '#d0fff0', spark: '#f0fffa' } }),
+  V({ id: 'mo_gui', name: '莫歸', title: '北嶽守護者', look: '白狐皮兜帽與毛領、灰白鬍，腰懸酒葫蘆，玄青袍鐵甲，扛厚背大刀；霜白劍氣',
+    pal: { hair: ['#a8a8b0', '#6a6a74', '#44444c'], skin: ['#e8b896', '#b8846a', '#7a5444'], cloak: ['#4a5a7a', '#283450', '#1e283e'], metal: ['#c8d0dc', '#7a8496', '#4e5666', '#363c48'], leather: ['#2a2a30', '#2a2a30'], cloth: ['#141820', '#36404e', '#6a7688'], eye: '#d8f0ff' },
+    acc: [['hood', { c: ['#ffffff', '#dce4ee', '#9aa6b8'] }], ['beard', { c: ['#c8c8d0', '#8a8a94'] }], ['furcollar', { c: ['#ffffff', '#d4dce8', '#9aa6b8'] }], ['gourd', { c: ['#e0b060', '#a87428', '#6a4410', '#8a2a2a'] }]],
+    pose: 'shoulder', blade: { len: 33, w: 3, curve: 2, square: true, edge: '#f4f8ff', body: '#9aa8bc', back: '#5a6678', guard: '#4e5666', gw: 2.5, hilt: 7, grip: '#2a2a30', wrap: '#8a2a2a' },
+    qi: { dark: '#2a4a7a', mid: '#bfe4ff', outer: '#6aaaf0', light: '#f0faff', spark: '#ffffff' } }),
+  V({ id: 'wuya', name: '聞人無涯', title: '中嶽守護者', look: '墨藍長髮金冠、星芒金瞳，月白金紋長袍，星光長劍平指；星輝劍氣',
+    pal: { hair: ['#4a5a8a', '#28305a', '#161c38'], skin: ['#f8e8dc', '#d4b8a8', '#94786c'], cloak: ['#fafaf4', '#d8d4c4', '#b0aa96'], metal: ['#fff2b0', '#e0b850', '#a07c24', '#705614'], leather: ['#2a2010', '#2a2010'], cloth: ['#1a1830', '#3e3c66', '#8a88b8'], eye: '#ffe680' },
+    acc: [['longhair', { c: ['#4a5a8a', '#28305a', '#161c38'], len: 18 }], ['cap', { c: ['#4a5a8a', '#28305a', '#161c38'] }], ['crown', { c: ['#fff2b0', '#e0b850', '#a07c24'] }], ['glow', { c: '#ffd040' }]],
+    pose: 'point', blade: { len: 38, w: 2, curve: 0, edge: '#ffffff', body: '#dfe6ff', guard: '#e0b850', gw: 2.5, hilt: 5, grip: '#2a2010', pommel: '#fff2b0', glow: '#a8b8ff', tassel: '#e0b850', spark: '#ffffff' },
+    qi: { dark: '#1a1a5a', mid: '#9ab0ff', outer: '#5a6aff', light: '#eef2ff', spark: '#ffffff' } }),
 ];
 
 // ---- building a character's sheets: the hero sheet and the shoulder sheet, palette-remapped, the eye repainted,

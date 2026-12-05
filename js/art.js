@@ -10,13 +10,13 @@ const FILES = {
   sky: 'assets/env/sky.png', mountains: 'assets/env/mountains.png', silhouette: 'assets/env/silhouette.png',
   graves: 'assets/env/graves.png', clouds: 'assets/env/clouds.png', tiles: 'assets/env/cemetery-tiles.png',
 };
-import { cleanHeroSheet } from './cast.js?v=3';
+import { cleanHeroSheet } from './cast.js?v=5';
 export const IMG = {};
 export const ART = {};
 
 function hex(c) { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-function recolour(im, cols, sub, gain = 1.25) {
+export function recolour(im, cols, sub, gain = 1.25) {
   const [sx, sy, w, h] = sub || [0, 0, im.width, im.height];
   const c = canvas(w, h), x = c.getContext('2d');
   x.drawImage(im, sx, sy, w, h, 0, 0, w, h);

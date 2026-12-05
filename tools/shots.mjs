@@ -10,6 +10,11 @@
 //   node tools/shots.mjs roster
 //     every swordsman in the shoulder pose and mid-attack, every opponent standing, with his head cut and fallen,
 //     at 1280x720: shots/roster/*.png, and the contact sheets of them all: shots/contact_*.png
+//   node tools/shots.mjs story [WxH] [dpr] [--at=c:b:s,c:b:s,...] [--out=prefix]
+//     劇情 story mode at chosen moments: chapter c (0 prologue .. 6 epilogue), beat b, s seconds into it
+//     (window.__sq.story); 'start' is the story's start screen. Default: a tour of every chapter -> shots/story/*.png
+//   node tools/shots.mjs storyplay [WxH] [dpr] [--speed=6]
+//     plays the whole story through from ?mode=story with auto-advance (sped up), logging each beat and any errors
 import { createRequire } from 'node:module';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
@@ -21,8 +26,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 mkdirSync(join(ROOT, 'shots'), { recursive: true });
 const args = process.argv.slice(2), pos = args.filter((a) => !a.startsWith('--'));
 const flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
-const roster = pos[0] === 'roster', movesMode = pos[0] === 'moves', batch = roster || movesMode;
-const times = (batch ? '' : pos[0] || 'title,1.5,5.5,8.0,8.6,9.24,9.34,9.5,10.6,11.0,12.4,15.5').split(',').filter(Boolean);
+const roster = pos[0] === 'roster', movesMode = pos[0] === 'moves', storyMode = pos[0] === 'story' || pos[0] === 'storyplay', batch = roster || movesMode;
+const times = (batch || storyMode ? '' : pos[0] || 'title,1.5,5.5,8.0,8.6,9.24,9.34,9.5,10.6,11.0,12.4,15.5').split(',').filter(Boolean);
 const [vw, vh] = (batch ? '1280x720' : pos[1] || '1280x720').split('x').map(Number), dpr = Number(pos[2] || 1);
 const tag = flags.out ? `${flags.out}_` : '', sizeTag = pos[2] ? `_${vw}x${vh}` : '';
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -36,8 +41,41 @@ p.on('request', (r) => {
   r.continue();
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-await p.goto('http://sq.test/index.html' + (flags.q ? '?' + flags.q : ''), { waitUntil: 'load' });
+await p.goto('http://sq.test/index.html' + (storyMode ? '?mode=story' : flags.q ? '?' + flags.q : ''), { waitUntil: 'load' });
 await sleep(1200);
+if (pos[0] === 'story') { // the story at chosen moments
+  mkdirSync(join(ROOT, 'shots/story'), { recursive: true });
+  const TOUR = 'start,0:0:1.6,0:4:3,0:7:2,1:0:1.5,1:3:3,1:7:0.75,1:8:0.62,1:9:3,2:2:3,2:8:0.3,2:9:0.42,2:10:3,2:11:2.2,3:5:3,3:7:1.2,3:8:0.9,3:10:2,4:1:3,4:7:2.6,4:8:1.1,4:9:3,4:10:2,5:2:3,5:8:1.0,5:8:3.0,5:12:2.2,5:13:0.62,5:13:1.2,5:13:9,5:16:2,5:17:2,6:0:1.5,6:2:4,6:5:5'.split(',');
+  const list = String(flags.at || '').split(',').filter(Boolean);
+  for (const at of list.length ? list : TOUR) {
+    if (at === 'start') { await sleep(800); await p.screenshot({ path: join(ROOT, `shots/story/${tag}start${sizeTag}.png`) }); continue; }
+    const [c, bb, ss] = at.split(':').map(Number);
+    let r = await p.evaluate((c, bb, ss) => window.__sq.story(c, bb, ss), c, bb, ss);
+    if (r === 'loading') { await sleep(800); r = await p.evaluate((c, bb, ss) => window.__sq.story(c, bb, ss), c, bb, ss); }
+    await sleep(250);
+    const name = `${tag}c${c}_b${String(bb).padStart(2, '0')}_${ss}${sizeTag}`;
+    await p.screenshot({ path: join(ROOT, `shots/story/${name}.png`) });
+    console.log(name, JSON.stringify(r));
+  }
+  console.log(errors.length ? 'ERRORS: ' + errors.join(' | ') : 'no errors');
+  await b.close(); process.exit(0);
+}
+if (pos[0] === 'storyplay') { // the whole story, auto-advanced and sped up
+  const speed = Number(flags.speed || 6), t0 = Date.now(); let last = '';
+  await p.click('#sy-start .go'); await sleep(300);
+  await p.evaluate((k) => { window.__sq.storyCtl.setAuto(true); window.__sq.storyCtl.setSpeed(k); }, speed);
+  for (;;) {
+    const i = await p.evaluate(() => window.__sq.storyInfo);
+    const key = `${i.chapter}:${i.bi}:${i.beat}`; if (key !== last) { console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6), key, i.phase); last = key; }
+    if (i.beat === 'fin' && i.bt > 5) break;
+    if (Date.now() - t0 > 600000) { console.log('timed out'); break; }
+    await sleep(100);
+  }
+  await p.screenshot({ path: join(ROOT, `shots/story/played${sizeTag}.png`) });
+  console.log(`real ${((Date.now() - t0) / 1000).toFixed(1)} s at x${speed}`);
+  console.log(errors.length ? 'ERRORS: ' + errors.join(' | ') : 'no errors');
+  await b.close(); process.exit(0);
+}
 if (flags.pick) { const [h, v] = String(flags.pick).split(',').map(Number); await p.evaluate((h, v) => window.__sq.pick(h, v), h, v); }
 if (flags.move) await p.evaluate((m) => window.__sq.move(m - 1), Number(flags.move));
 for (const tm of times) {
