@@ -2,8 +2,8 @@
 // Castle II's CC0 sets, see CREDITS.md) recoloured onto that peak's light the same way js/art.js recolours the duel's
 // moonlit backdrop, with peaks, sea of clouds, pines, bamboo, a stele, a temple and steps drawn in code, and the weather
 // in front. Everything is whole pixels in the 320x180 world buffer, the feet line at y = 150; `a` is the ambient clock.
-import { IMG, recolour } from './art.js?v=6';
-import { clamp, lerp, rnd, px, pline, disc, ring } from './fx.js?v=6';
+import { IMG, recolour } from './art.js?v=7';
+import { clamp, lerp, rnd, px, pline, disc, ring } from './fx.js?v=7';
 
 const VW = 320, VH = 180, M = 10, GROUND = 150;
 const FILES = {
@@ -42,6 +42,15 @@ export function loadPeaks() {
     // 序章: the foot of the mountains by night
     P.fSky = recolour(IMG.sky, ['#03050e', '#1a2850', '#dfe8ff'], null, 1.6);
     P.fTrees2 = recolour(S.mdTrees, ['#04060e', '#0a0e1e', '#1e2846'], null, 1.4);
+    // 藍霞篇's peaks: the same places in other weather
+    P.lwSky = x2(recolour(S.mdSky, ['#0e0a2a', '#5a3a7a', '#e8b0a0'], null, 1.4));
+    P.lwFar = recolour(S.mdMountains, ['#0a0818', '#221a3a', '#4a3a5a'], null, 1.4);
+    P.lsBack = recolour(S.mfBack, ['#04080a', '#122420', '#3a5a4a'], null, 1.1);
+    P.lsTrees = recolour(S.mfTrees, ['#030606', '#0c1a16', '#22382e'], null, 1.15);
+    P.lsTree = recolour(S.mfTree, ['#020404', '#08120e', '#1a2e24'], null, 1.3);
+    P.lnPeaks = x2(recolour(S.ddPeaks, ['#122038', '#3a5a7c', '#9ab8d4'], null, 1.3));
+    P.lnCrags = x2(recolour(S.ddCrags, ['#0a1426', '#22385a', '#6a8aac'], null, 1.3));
+    P.lnClouds = x2(recolour(S.ddClouds, ['#1a2a44', '#3a5a7a', '#8ab0cc'], null, 1.2));
   });
 }
 
@@ -329,6 +338,147 @@ export const SCENES = {
   // 五嶽圖: the map between chapters (drawn by the story itself over a dark ground)
   map: { back(g) { g.fillStyle = '#07060a'; g.fillRect(-M, -M, VW + 2 * M, VH + 2 * M); }, front() {} },
 };
+
+// ---- 藍霞篇 (js/storylanxia.js): the five peaks again, each in the weather of its new master
+const LX = {
+  // 東嶽: morning gold over the sea of clouds; the ruin of an old dynasty's gate and its broken stele on the summit
+  eastL: {
+    back(g, a) {
+      SCENES.east.back(g, a);
+      blit(g, cached('eastL0', (g) => {
+        // the gate: two weathered pillars, a cracked lintel with one end fallen
+        const X = 26, B = GROUND - 2;
+        for (const x of [X, X + 40]) { g.fillStyle = '#3a2430'; g.fillRect(x, B - 52, 6, 52); g.fillStyle = '#7a4a4a'; g.fillRect(x, B - 52, 1, 52); g.fillStyle = '#24141c'; g.fillRect(x + 5, B - 52, 1, 52); g.fillStyle = '#5a3440'; g.fillRect(x - 2, B - 4, 10, 4); }
+        g.fillStyle = '#4a2c38'; g.fillRect(X - 6, B - 60, 34, 6); g.fillStyle = '#8a5a52'; g.fillRect(X - 6, B - 60, 34, 1);
+        for (let i = 0; i < 10; i++) { g.fillStyle = '#4a2c38'; g.fillRect(X + 28 + i, B - 58 + Math.round(i * 2.6), 2, 5); }
+        g.fillStyle = '#c8a050'; g.fillRect(X + 8, B - 58, 10, 2);   // what is left of the gilded plaque
+        g.fillStyle = '#4a2c38'; g.fillRect(X + 52, B - 7, 16, 5); g.fillStyle = '#7a4a4a'; g.fillRect(X + 52, B - 7, 16, 1);   // the fallen end
+        // the broken stele, tilted
+        g.fillStyle = '#3e2834'; for (let y = 0; y < 22; y++) g.fillRect(292 + Math.round(y * 0.15), B - 22 + y, 11, 1);
+        g.fillStyle = '#7a5050'; g.fillRect(292, B - 22, 11, 1); g.fillStyle = '#24141c'; for (let k = 0; k < 3; k++) g.fillRect(296, B - 18 + k * 5, 4, 2);
+      }));
+    },
+    front(g, a) { SCENES.east.front(g, a); },
+  },
+  // 西嶽: dusk going to violet; the hall of law (衡律堂) on the cliff, its steles of judgements in rows
+  westL: {
+    back(g, a) {
+      g.drawImage(P.lwSky, -84, -14);
+      tileX(g, P.lwFar, -a * 0.5, -6);
+      cloudSea(g, 126, a, ['#2a1a3a', '#5a3a6a', '#c88a9a'], 23, 1.6, 2);
+      blit(g, cached('westL0', (g) => {
+        const B = GROUND - 2;
+        // the hall: a stone base, dark pillars, the plaque, a single deep eave
+        g.fillStyle = '#1a1424'; g.fillRect(-M, B - 64, 86, 64); g.fillStyle = '#0a0812'; g.fillRect(4, B - 52, 58, 50);
+        for (const x of [2, 22, 42, 62]) { g.fillStyle = '#2a1a2a'; g.fillRect(x, B - 56, 4, 56); g.fillStyle = '#5a3a4a'; g.fillRect(x, B - 56, 1, 56); }
+        for (let i = 0; i < 7; i++) { const hw = 50 - i * 2.4; g.fillStyle = i === 6 ? '#5a4a6a' : '#140e1c'; g.fillRect(Math.round(34 - hw), B - 58 - i, Math.round(2 * hw), 1); }
+        g.fillStyle = '#100a18'; g.fillRect(20, B - 50, 28, 7); g.fillStyle = '#d8b860'; g.fillRect(20, B - 50, 28, 1); g.fillRect(20, B - 44, 28, 1);
+        g.fillStyle = '#d8b860'; for (let k = 0; k < 3; k++) g.fillRect(25 + k * 8, B - 48, 4, 3);
+        // the steles of judgements, three rows going back
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) {
+          const x = 92 + i * 40 + r * 10 + Math.round(rnd(i + r * 9) * 6), h = 14 + r * 4, y = B - h - (2 - r) * 8, c = ['#2a2238', '#3a3048', '#4a3e58'][r];
+          if (x > 300) continue;
+          g.fillStyle = c; g.fillRect(x, y, 6 + r, h); g.fillStyle = '#7a6a8a'; g.fillRect(x, y, 6 + r, 1); g.fillStyle = '#1a1424'; g.fillRect(x + 2, y + 3, 2 + Math.floor(r / 2), h - 6);
+        }
+        rockGround(g, ['#c8a0b0', '#3a2a40', '#1a1224', '#0e0a16'], -M, VW + M, 19);
+        for (let x = -M; x < VW + M; x += 14) { g.fillStyle = '#1a1224'; g.fillRect(x, GROUND - 1, 1, 3); }   // flagstones
+      }));
+      // two bronze braziers by the hall, burning
+      for (const bx of [80, 300]) { g.fillStyle = '#4a3a2a'; g.fillRect(bx - 3, GROUND - 10, 7, 8); g.fillStyle = '#6a5a3a'; g.fillRect(bx - 4, GROUND - 11, 9, 1);
+        for (let i = 0; i < 6; i++) { const k = (a * 1.6 + i / 6) % 1; g.globalAlpha = 1 - k; px(g, bx + Math.sin(a * 5 + i) * 2 * (1 - k), GROUND - 12 - k * 10, k < 0.4 ? '#ffd080' : '#ff6a2a'); } g.globalAlpha = 1; }
+    },
+    front(g, a) { // dust of the dusk drifting, a few lanterns of fireflies
+      drawFireflies(g, a, 14, '#e8c8ff', 50);
+      for (let i = 0; i < 6; i++) { const y = 30 + rnd(i) * 100, x = ((rnd(i + 3) * 400 - a * (60 + rnd(i + 5) * 40)) % 420 + 420) % 420 - 50; g.globalAlpha = 0.14; g.fillStyle = '#e0c0e0'; g.fillRect(Math.round(x), Math.round(y), 22, 1); }
+      g.globalAlpha = 1;
+    },
+  },
+  // 南嶽: the yin peak; black bamboo in a green mist, grave mounds, and ghost-fire lanterns that never go out
+  southL: {
+    dark: 0.14,
+    back(g, a) {
+      g.drawImage(P.lsBack, -60, -40);
+      tileX(g, P.lsTrees, -a * 0.3, -20);
+      for (let i = 0; i < 22; i++) bamboo(g, -6 + i * 15 + rnd(i) * 8, 170, 2, '#1a2e26', '#2e4a3e', '#16281e', a * 0.6, i + 7);
+      g.globalAlpha = 0.3; g.fillStyle = '#3a6a4e'; g.fillRect(-M, 70, VW + 2 * M, 90); g.globalAlpha = 1;
+      g.drawImage(P.lsTree, -80, -60);
+      blit(g, cached('southL0', (g) => {
+        g.fillStyle = '#060e0a'; g.fillRect(-M, GROUND, VW + 2 * M, VH); g.fillStyle = '#1a3024'; g.fillRect(-M, GROUND - 1, VW + 2 * M, 2); g.fillStyle = '#2e5040'; g.fillRect(-M, GROUND - 1, VW + 2 * M, 1);
+        for (const [x, w] of [[18, 22], [52, 16], [276, 26], [306, 16]]) { for (let i = 0; i < 6; i++) { g.fillStyle = i ? '#0e1c16' : '#24402e'; g.fillRect(x - w / 2 + i * 1.5, GROUND - 6 + i, w - i * 3, 1); } g.fillStyle = '#2a3a30'; g.fillRect(x - 2, GROUND - 16, 4, 10); g.fillStyle = '#4a5a4a'; g.fillRect(x - 2, GROUND - 16, 4, 1); }   // grave mounds and their tablets
+      }));
+      for (const [x, y] of [[36, 112], [128, 104], [252, 108], [298, 118]]) { // ghost fire
+        const f = Math.sin(a * 3 + x) * 0.5 + 0.5;
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18 + 0.1 * f; disc(g, x, y + Math.sin(a * 1.4 + x) * 3, 6, '#30ff80'); g.globalAlpha = 0.7; disc(g, x, y + Math.sin(a * 1.4 + x) * 3, 1.5 + f, '#c8ffd8'); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      }
+    },
+    front(g, a) { // a low green mist creeping, drifting motes
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) { const x = ((i * 100 - a * (2 + i)) % 440 + 440) % 440 - 60; g.globalAlpha = 0.1; disc(g, x, 140 + (i % 2) * 6, 56, '#5a9a7a', 0.18); }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      drawFireflies(g, a, 12, '#9affb0', 60);
+    },
+  },
+  // 北嶽: the silver polar waste under an aurora; ice spires, and the ice shelf breaking off at x = 262 into the dark
+  northL: {
+    edge: 262,
+    back(g, a) {
+      bands(g, [[-M, '#06101e'], [60, '#14304a'], [120, '#4a7a9a']]);
+      g.globalCompositeOperation = 'lighter';   // the aurora: two curtains swaying
+      for (let c = 0; c < 2; c++) for (let x = -M; x < VW + M; x += 2) { const y0 = 18 + c * 14 + Math.sin(x * 0.03 + a * 0.4 + c * 2) * 8, h = 22 + Math.sin(x * 0.05 + a * 0.7 + c) * 10; g.globalAlpha = 0.07 + 0.05 * Math.sin(x * 0.1 + a + c * 3); g.fillStyle = c ? '#7ae8ff' : '#40ff9a'; g.fillRect(x, Math.round(y0), 2, Math.round(h)); }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 40; i++) { g.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(a * 0.9 + i)); px(g, rnd(i + 200) * 330 - 5, rnd(i + 300) * 60, '#e8f4ff'); } g.globalAlpha = 1;
+      tileX(g, P.lnClouds, -a * 2, 10);
+      g.drawImage(P.lnPeaks, 0, -24); g.drawImage(P.lnCrags, 0, 8);
+      blit(g, cached('northL0', (g) => {
+        const E = 262, B = GROUND - 2;
+        // ice spires standing out of the waste
+        for (const [x, h, w] of [[22, 46, 6], [36, 30, 4], [118, 22, 3], [214, 26, 4], [246, 40, 5]]) for (let y = 0; y < h; y++) { const ww = Math.max(1, Math.round(w * (1 - y / h))); g.fillStyle = '#a8d8f0'; g.fillRect(x - ww, B - y, ww, 1); g.fillStyle = '#e8faff'; g.fillRect(x, B - y, ww, 1); g.fillStyle = '#5a9ac0'; g.fillRect(x + ww, B - y, 1, 1); }
+        // the shelf of ice, and the dark water far below past its edge
+        g.fillStyle = '#bfe0f0'; g.fillRect(-M, B, E + M, VH); g.fillStyle = '#ffffff'; g.fillRect(-M, B, E + M, 1); g.fillStyle = '#e8f6ff'; g.fillRect(-M, B + 1, E + M, 2);
+        for (let i = 0; i < 26; i++) { g.fillStyle = '#8ab8d4'; g.fillRect(Math.round(rnd(i + 40) * (E - 10)), B + 5 + Math.round(rnd(i + 41) * 24), 6 + Math.round(rnd(i) * 9), 1); }
+        for (let y = B; y < VH + M; y++) { const j = Math.round(Math.sin(y * 0.4) * 1.5) - Math.round((y - B) * 0.3); g.fillStyle = '#5a9ac0'; g.fillRect(E - 3 + j, y, 3, 1); g.fillStyle = '#e8faff'; g.fillRect(E - 4 + j, y, 1, 1); }
+      }));
+      g.save(); g.beginPath(); g.moveTo(262, GROUND - 2); g.lineTo(VW + M, GROUND - 2); g.lineTo(VW + M, VH + M); g.lineTo(240, VH + M); g.closePath(); g.clip();
+      g.fillStyle = '#0a1a2a'; g.fillRect(230, GROUND - 2, 110, 60);
+      for (let i = 0; i < 8; i++) { g.globalAlpha = 0.4; g.fillStyle = '#4a7a9a'; g.fillRect(262 + Math.round(rnd(i) * 60), GROUND + 10 + i * 4, 10 + Math.round(rnd(i + 1) * 14), 1); }
+      g.globalAlpha = 1; g.restore();
+    },
+    front(g, a) { // fine snow and the glitter of ice in the air
+      for (let i = 0; i < 70; i++) { const x = ((rnd(i + 1) * 380 - a * 26 + Math.sin(a + i) * 5) % 380 + 380) % 380 - 30, y = ((rnd(i + 2) * 200 + a * (12 + rnd(i) * 8)) % 200) - 15; g.globalAlpha = 0.75; g.fillStyle = i % 7 ? '#ffffff' : '#9af0ff'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+      g.globalAlpha = 1;
+    },
+  },
+  // 中嶽: the temple by night in snow; old plum trees in flower by the steps, petals and snow falling together
+  centreL: {
+    dark: 0.04,
+    back(g, a) {
+      SCENES.centre.back(g, a);
+      blit(g, cached('centreL0', (g) => {
+        g.fillStyle = '#e8ecf8'; for (let x = -M; x < VW + M; x++) { const h = Math.round(1 + Math.sin(x * 0.09) * 1.2 + Math.sin(x * 0.23)); if (h > 0) g.fillRect(x, GROUND - 2 - h, 1, h); }   // snow on the flagstones
+        for (const [x, s] of [[62, 1], [264, -1]]) plum(g, x, GROUND - 2, s);
+      }));
+    },
+    front(g, a) {
+      for (let i = 0; i < 60; i++) { const pet = i % 3 === 0, x = ((rnd(i + 1) * 380 - a * (pet ? 18 : 10) + Math.sin(a * 1.2 + i) * 8) % 380 + 380) % 380 - 30, y = ((rnd(i + 2) * 200 + a * (pet ? 16 : 11 + rnd(i) * 6)) % 200) - 15;
+        g.globalAlpha = pet ? 0.95 : 0.7; g.fillStyle = pet ? (i % 2 ? '#ffb8cc' : '#ffffff') : '#ffffff'; g.fillRect(Math.round(x), Math.round(y), pet && i % 2 ? 2 : 1, 1); }
+      g.globalAlpha = 1;
+      drawFireflies(g, a, 8, '#ffe890', 70);
+    },
+  },
+  // 終章: dawn after it all, plum petals on the wind
+  dawnL: {
+    back(g, a) { SCENES.dawn.back(g, a); },
+    front(g, a) { SCENES.dawn.front(g, a); for (let i = 0; i < 28; i++) { const x = ((rnd(i + 1) * 380 - a * 22 + Math.sin(a + i) * 8) % 380 + 380) % 380 - 30, y = ((rnd(i + 2) * 200 + a * 12) % 200) - 15; g.globalAlpha = 0.9; g.fillStyle = i % 2 ? '#ffc0d4' : '#ffffff'; g.fillRect(Math.round(x), Math.round(y), 2, 1); } g.globalAlpha = 1; },
+  },
+};
+// an old plum tree: a crooked black trunk, a few boughs, pink blossom and snow on them
+function plum(g, x, base, s) {
+  const T = [[0, 0], [s, -6], [s * 3, -11], [s * 2, -17], [s * 5, -22], [s * 9, -26]];
+  for (let i = 1; i < T.length; i++) { pline(g, x + T[i - 1][0], base + T[i - 1][1], x + T[i][0], base + T[i][1], '#1a1014'); pline(g, x + T[i - 1][0] + 1, base + T[i - 1][1], x + T[i][0] + 1, base + T[i][1], '#2a1a1e'); }
+  for (const [bx, by, ex, ey] of [[s * 3, -11, s * 12, -14], [s * 2, -17, -s * 7, -24], [s * 5, -22, s * 13, -31], [s * 9, -26, s * 4, -36]]) pline(g, x + bx, base + by, x + ex, base + ey, '#1a1014');
+  for (let i = 0; i < 26; i++) { const bx = x + s * (rnd(i + x) * 18 - 6), by = base - 12 - rnd(i + x + 5) * 26; g.fillStyle = i % 4 === 0 ? '#ffffff' : i % 2 ? '#ff9ab8' : '#ffc8d8'; g.fillRect(Math.round(bx), Math.round(by), i % 3 ? 1 : 2, 1); }
+}
+Object.assign(SCENES, LX);
 
 function drawFireflies(g, a, n, c, y0 = 40) {
   for (let i = 0; i < n; i++) {

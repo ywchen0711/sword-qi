@@ -16,13 +16,18 @@ to the picker. `?h=3&v=7&m=12` in the URL picks by number (1-based) or by id.
 
 ## 劇情 · 五嶽行 — story mode
 
-**劇情・五嶽行 Story** on the title screen (or `?mode=story` in the URL) opens the story's start screen; tap
-點擊開始 to begin (the tap also starts the sound). 沈孤鴻 (月下孤劍, the cast's first swordsman) climbs the five peaks of
+**劇情・五嶽行 Story** on the title screen (or `?mode=story` in the URL) opens the story's start screen. It has two
+tales, each with its own chapter list and progress: **沈孤鴻篇** (the original, `?mode=story&tale=shen` or plain
+`?mode=story`) and **藍霞篇** (`?mode=story&tale=lanxia`, below). Tap 點擊開始 to begin (the tap also starts the sound);
+from there the story plays straight through by itself — a tap moves on early, 自動 Auto turns the auto-advance off.
+
+### 沈孤鴻篇
+ 沈孤鴻 (月下孤劍, the cast's first swordsman) climbs the five peaks of
 天宇武林, 東嶽 → 西嶽 → 南嶽 → 北嶽 → 中嶽, and meets each one's guardian. There is no spoken voice: the lines are shown as
 calligraphy text and advance on a tap, click, Space / Enter / → (A toggles auto-advance, S skips to the end of the chapter,
 Esc opens the chapter list). Each chapter has its title card, a short exchange, the guardian's own technique, 沈孤鴻's
 finishing move, the guardian's ending and last words, and then the five-peak map with a red seal pressed on the peak.
-Chapters unlock as you reach them (remembered in `localStorage`, `swordqi.story`). About 3–4 minutes if you tap through.
+Chapters unlock as you reach them (remembered in `localStorage`, `swordqi.story`; 藍霞篇 in `swordqi.story.lanxia`).
 
 | | Peak | Guardian | Who he is | His technique | 沈孤鴻's move | How it ends |
 |---|---|---|---|---|---|---|
@@ -42,12 +47,39 @@ Chapters unlock as you reach them (remembered in `localStorage`, `swordqi.story`
 ![The five-peak map](shots/story_map.png)
 ![The end](shots/story_end.png)
 
+### 藍霞篇 — the blue fan
+
+藍霞, nineteen, a young scholar-swordsman (書生) in blue, carries a large blue folding fan his mother left him — its silk
+face left blank, 「待題」. People say a fan is an ornament in a scholar's hand that can stop no blade; he takes it up the
+five peaks to write on it. Every technique is a fan technique (扇招). His stance: his back to his opponent, fanning slowly;
+at his first word he snaps the fan shut, turns, and rests it on his shoulder; he strikes with it opening. The fights are
+exchanges with give and take — the master attacks, 藍霞 blocks with the fan snapped open or slides aside, counters, the
+master answers with a named technique, a clash, a standoff in the wind, a stronger exchange, then 藍霞's finishing move —
+longer at each peak.
+
+| | Peak | Master | Who he is | The master's techniques | 藍霞's exchanges · finishing move | How it ends |
+|---|---|---|---|---|---|---|
+| 第一章 | 東嶽 · morning gold, an old dynasty's ruined gate | 前朝君 宇文朔 (as 無面客) | the last prince of a fallen dynasty; a silver mask for twenty years, sabre and sword | 崩岳掌 · 舊朝三劫 | 藍霞's fan cuts the mask away · **扇風三疊** | kneels; 藍霞 lays the split mask on the broken stele |
+| 第二章 | 西嶽 · violet dusk, the hall of law and its steles | 衡律主 司空讖 | scholar and judge; reads fate on his floating star dial | 點星指 · 掌箭穿雲 · 神兵鎮獄 | 骨扇穿雲 · **回扇流輪** | breaks his judge's brush |
+| 第三章 | 南嶽 · the yin peak, black bamboo, ghost fire | 司幽君 閻滄 — in truth 褚千面 | the real lord was murdered ten years ago; a green-faced, fanged, hunchbacked spy wears his face | 千絲散魄 (scattering threads) | 水墨扇面 tears the disguise away · 扇旋九霄 · **雲帷藏鋒** | exposed and struck down at the true lord's grave |
+| 第四章 | 北嶽 · the silver polar waste, aurora, an ice shelf | 寒淵主 北堂凜 | proud and alone; founded a snake school of one | 寒錐透心 · 蛇鳳寒鋒 · 凝霜一劍 | **寒霞千瓣** | goes over the ice cliff rather than be followed |
+| 第五章 | 中嶽 · the temple in snow, plum in flower | 太素尊 謝玄微 | white-haired, aloof; has seen through the red dust | 兩儀開闔 · 雙曜同天 · 逆浪歸墟 · 雪裡梅魂 | **一扇天開** | does not meet it: lowers his hands, lets it come apart into plum petals, gives 藍霞 the peak and walks into the snow |
+
+藍霞's fan is a blade spec with `fan` set (`LANXIA` in `js/cast.js`; `drawBlade` draws it as a folding fan, shut at rest and
+open in the cut); the masters are `LX_GUARDIANS`; his five finishing moves are `js/fanmoves.js` (not in the free duel's
+picker); the script is `js/storylanxia.js`; the peaks' new weather is `SCENES.eastL` … `dawnL` in `js/peaks.js`; the
+exchanges are the `LK` kinds in `js/story.js`. On the map his seals are a red 破 and a blue 霞.
+
 The story drives the same duel scene as the free duel through a set of hooks (`ST` in `js/main.js`; null in the free
 duel, which is unchanged). The script is `js/storydata.js`, the flow, the guardians' techniques, the map and the text
 `js/story.js`, the five peaks' backdrops and weather `js/peaks.js`, and the guardians themselves are `GUARDIANS` in
 `js/cast.js`. `window.__sq.story(chapter, beat, seconds)` holds any moment for a screenshot;
 `node tools/shots.mjs story` shoots a tour of every chapter into `shots/story/`, and `node tools/shots.mjs storyplay`
-plays the whole story through (auto-advanced, sped up) and reports any errors.
+plays the whole story through (auto-advanced, sped up) and reports any errors; add `--tale=lanxia` for 藍霞篇.
+
+**Videos.** `?mode=story&tale=…&record=1` plays a whole tale with no buttons on screen and records the canvas and its
+sound (MediaRecorder); `node tools/record.mjs lanxia|shen` drives that in a visible Chrome at 1920x1080 and makes a
+YouTube-ready MP4 with ffmpeg in `video/` (not in git).
 
 ## The moves
 
@@ -127,7 +159,7 @@ Plain HTML, canvas and ES modules, no build step. Serve the folder with any stat
 `file://`). Everything is drawn into a 320×180 buffer and scaled up by whole pixels.
 
 - `js/main.js` — the timeline, camera, actors, text and the title-screen picker
-- `js/story.js`, `js/storydata.js`, `js/peaks.js` — story mode: its flow, its script, its backdrops
+- `js/story.js`, `js/storydata.js`, `js/storylanxia.js`, `js/fanmoves.js`, `js/peaks.js` — story mode: its flow, its two scripts, 藍霞's fan moves, its backdrops
 - `js/moves.js` — the twenty finishing moves (the per-move interface is described at the top of the file)
 - `js/fx.js` — pixel-drawing helpers shared by the scene and the moves
 - `js/cast.js` — the roster: palettes, accessories, blades, sword-qi colours, poses, and building each character's sheets

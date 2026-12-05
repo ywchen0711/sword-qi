@@ -15,6 +15,7 @@
 //     (window.__sq.story); 'start' is the story's start screen. Default: a tour of every chapter -> shots/story/*.png
 //   node tools/shots.mjs storyplay [WxH] [dpr] [--speed=6]
 //     plays the whole story through from ?mode=story with auto-advance (sped up), logging each beat and any errors
+//   --tale=lanxia (story, storyplay): 藍霞篇 instead of 沈孤鴻篇 (?mode=story&tale=lanxia); its default tour is TOUR_LX
 import { createRequire } from 'node:module';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
@@ -41,17 +42,21 @@ p.on('request', (r) => {
   r.continue();
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-await p.goto('http://sq.test/index.html' + (storyMode ? '?mode=story' : flags.q ? '?' + flags.q : ''), { waitUntil: 'load' });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) { /* none */ } });
+await p.goto('http://sq.test/index.html' + (storyMode ? '?mode=story' + (flags.tale ? '&tale=' + flags.tale : '') + (flags.record ? '&record=1' : '') : flags.q ? '?' + flags.q : ''), { waitUntil: 'load' });
 await sleep(1200);
 if (pos[0] === 'story') { // the story at chosen moments
   mkdirSync(join(ROOT, 'shots/story'), { recursive: true });
   const TOUR = 'start,0:0:1.6,0:4:3,0:7:2,1:0:1.5,1:3:3,1:7:0.75,1:8:0.62,1:9:3,2:2:3,2:8:0.3,2:9:0.42,2:10:3,2:11:2.2,3:5:3,3:7:1.2,3:8:0.9,3:10:2,4:1:3,4:7:2.6,4:8:1.1,4:9:3,4:10:2,5:2:3,5:8:1.0,5:8:3.0,5:12:2.2,5:13:0.62,5:13:1.2,5:13:9,5:16:2,5:17:2,6:0:1.5,6:2:4,6:5:5'.split(',');
+  // 藍霞篇: her stance, every exchange's height, each master's look before and after his face comes off, each fan move
+  const TOUR_LX = 'start,0:0:1.6,0:3:0.3,0:3:2,0:7:3,1:0:1.5,1:2:2,1:5:0.63,1:5:2.11,1:7:0.85,1:8:0.75,1:8:1.3,1:12:2,1:13:0.95,1:13:2.53,1:14:0.66,1:14:1.0,1:15:2,1:18:2.6,2:2:2,2:7:0.85,2:9:0.85,2:10:0.65,2:11:0.95,2:11:1.25,2:14:0.6,2:14:1.1,2:16:1.2,2:17:2,2:19:2.6,3:2:2,3:5:1.15,3:9:0.95,3:10:0.75,3:12:2,3:16:3.05,3:18:1.05,3:19:0.8,3:19:1.2,3:20:2,3:23:2.6,4:2:2,4:8:0.91,4:9:1.05,4:9:1.25,4:12:0.63,4:12:2.6,4:14:0.7,4:14:1.2,4:16:1.5,4:18:2,4:19:2.6,5:2:2,5:8:0.8,5:9:1.05,5:12:0.85,5:15:1.05,5:15:2.53,5:18:0.8,5:18:1.6,5:19:2,5:24:1.5,5:24:3.0,5:27:5,6:0:1.5,6:4:2,6:6:5'.split(',');
   const list = String(flags.at || '').split(',').filter(Boolean);
-  for (const at of list.length ? list : TOUR) {
+  for (const at of list.length ? list : flags.tale === 'lanxia' ? TOUR_LX : TOUR) {
     if (at === 'start') { await sleep(800); await p.screenshot({ path: join(ROOT, `shots/story/${tag}start${sizeTag}.png`) }); continue; }
     const [c, bb, ss] = at.split(':').map(Number);
     let r = await p.evaluate((c, bb, ss) => window.__sq.story(c, bb, ss), c, bb, ss);
     if (r === 'loading') { await sleep(800); r = await p.evaluate((c, bb, ss) => window.__sq.story(c, bb, ss), c, bb, ss); }
+    if (flags.cam) await p.evaluate((z, x, y) => window.__sq.cam(z, x, y), ...String(flags.cam).split(',').map(Number));   // --cam=z,x,y: a close look
     await sleep(250);
     const name = `${tag}c${c}_b${String(bb).padStart(2, '0')}_${ss}${sizeTag}`;
     await p.screenshot({ path: join(ROOT, `shots/story/${name}.png`) });

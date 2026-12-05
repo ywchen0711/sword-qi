@@ -10,7 +10,7 @@ const FILES = {
   sky: 'assets/env/sky.png', mountains: 'assets/env/mountains.png', silhouette: 'assets/env/silhouette.png',
   graves: 'assets/env/graves.png', clouds: 'assets/env/clouds.png', tiles: 'assets/env/cemetery-tiles.png',
 };
-import { cleanHeroSheet } from './cast.js?v=6';
+import { cleanHeroSheet } from './cast.js?v=7';
 export const IMG = {};
 export const ART = {};
 

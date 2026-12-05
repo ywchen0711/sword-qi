@@ -1,6 +1,6 @@
 // Sound: Moonshadow's "Dark Loop" for music, synthesized whooshes / slashes / impacts (WebAudio), and the line spoken by the
 // browser's own Chinese voice when it has one (Web Speech API). Nothing plays until the viewer taps.
-let ac = null, master = null, noise = null, music = null, wind = null;
+let ac = null, master = null, noise = null, music = null, wind = null, comp = null, recDest = null;
 let muted = false;
 export const isMuted = () => muted;
 
@@ -10,7 +10,7 @@ export function unlock() {
     if (AC) {
       ac = new AC();
       master = ac.createGain(); master.gain.value = muted ? 0 : 1;
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4;
+      comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4;
       master.connect(comp); comp.connect(ac.destination);
       noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -27,8 +27,22 @@ export function setMuted(m) {
 }
 
 // ---- music
-export function musicStart() { if (!music) return; try { music.currentTime = 0; } catch (e) { /* not loaded yet */ } music.volume = 0; music.play().catch(() => {}); }
-export function musicVolume(v) { if (music) music.volume = Math.max(0, Math.min(1, v)); }
+// While the story is being recorded (recordStream) each music element is routed through the WebAudio graph, its
+// volume then set on a gain node instead of the element: getVol / setVol hide which.
+const getVol = (el) => (el._g ? el._g.gain.value : el.volume);
+const setVol = (el, v) => { v = Math.max(0, Math.min(1, v)); if (el._g) el._g.gain.value = v; else el.volume = v; };
+function wire(el) {
+  if (!recDest || !el || el._g) return;
+  try { const v = el.volume, src = ac.createMediaElementSource(el), g = ac.createGain(); g.gain.value = v; el.volume = 1; src.connect(g); g.connect(master); el._g = g; } catch (e) { /* already wired */ }
+}
+// the whole mix (music and every synthesized sound) as a MediaStream, for the story's recording mode
+export function recordStream() {
+  unlock(); if (!ac) return null;
+  if (!recDest) { recDest = ac.createMediaStreamDestination(); comp.connect(recDest); wire(music); }
+  return recDest.stream;
+}
+export function musicStart() { if (!music) return; try { music.currentTime = 0; } catch (e) { /* not loaded yet */ } setVol(music, 0); music.play().catch(() => {}); }
+export function musicVolume(v) { if (music) setVol(music, v); }
 export function stopAll() { if (music) music.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 // the story's music: one looping track per chapter (assets/music/, see CREDITS.md), faded across; it takes the place of
 // the duel's loop in the same <audio> slot, so the mute button covers it too
@@ -37,9 +51,9 @@ export function musicTrack(src, vol = 0.5) {
   if (!ac && !music) return;
   if (src === track && music && !music.paused) { musicVolume(vol); return; }
   const old = music; track = src;
-  music = new Audio(src); music.loop = true; music.muted = muted; music.volume = 0; music.play().catch(() => {});
-  clearInterval(fade); let k = 0;
-  fade = setInterval(() => { k = Math.min(1, k + 0.05); if (old) old.volume = Math.max(0, (1 - k) * old.volume); music.volume = vol * k; if (k >= 1) { clearInterval(fade); if (old) old.pause(); } }, 50);
+  music = new Audio(src); music.loop = true; music.muted = muted; music.volume = 0; wire(music); setVol(music, 0); music.play().catch(() => {});
+  clearInterval(fade); let k = 0; const cur = music;
+  fade = setInterval(() => { k = Math.min(1, k + 0.05); if (old) setVol(old, (1 - k) * getVol(old)); setVol(cur, vol * k); if (k >= 1) { clearInterval(fade); if (old) old.pause(); } }, 50);
 }
 export function musicStop() { // and back to the duel's own loop for the free duel
   clearInterval(fade); track = ''; if (music) music.pause();

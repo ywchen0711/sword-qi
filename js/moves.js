@@ -23,8 +23,8 @@
 // S (the scene object passed to the drawing functions): g, w, t, a, sil, H (hero), Q (his qi colours), B (his blade),
 // neck [x, y], HX, SX, GROUND, SH (blade-on-shoulder angle), HIT, SEP, REST, HIT_R; fig(o), atk(i, o), settle(t0, o),
 // shadow(x, w), blade(fx, fy, ang, alpha, flat).
-import { clamp, lerp, ease, easeIn, smooth, rnd, TAU, px, pline, crescent, disc, ring, slab, boltPath, bolt, path } from './fx.js?v=6';
-import { drawBlade } from './cast.js?v=6';
+import { clamp, lerp, ease, easeIn, smooth, rnd, TAU, px, pline, crescent, disc, ring, slab, boltPath, bolt, path } from './fx.js?v=7';
+import { drawBlade } from './cast.js?v=7';
 
 const PI = Math.PI;
 // ---- shared bits

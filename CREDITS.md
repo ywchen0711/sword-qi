@@ -58,6 +58,12 @@ two-second fade at the end, 112 kbps MP3), copied unchanged:
   `dd-clouds.png`, drawn at twice their size).
 - The 中嶽 night sky and the prologue's sky are the cemetery pack's moon sky (above), recoloured.
 
+藍霞篇 reuses the same tracks chapter for chapter (序章 prologue.mp3, 東嶽 mirror.mp3, 西嶽 clash.mp3, 南嶽 dark_loop.mp3,
+北嶽 rites.mp3, 中嶽 stainedglass.mp3, 終章 bittersweet.mp3) and the same recoloured layers; its new weather — the ruined
+gate, the hall of law and its steles, the ghost fires and grave mounds, the aurora and ice spires, the plum trees in snow —
+his folding fan, the masters' masks, dial, hump and threads, and every effect are drawn in code. 藍霞篇's characters,
+names, titles, techniques and lines are original writing for this scene.
+
 The five peaks of the prologue, the sea of clouds, the summit rock, the leaning pine, the cliff wall and its drop, the
 bamboo, rain, snow, the stele, the temple, its lanterns and bell, the steps, the map and its seals are drawn in code. The
 story, its characters and every line are original writing for this scene.

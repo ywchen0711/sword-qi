@@ -4,12 +4,13 @@
 // scrubbed (window.__sq.seek(t)) for screenshots. The swordsman and his opponent are picked from the cast (js/cast.js)
 // on the title screen, with one of the twenty finishing moves (js/moves.js); window.__sq.pick(h, v, m) does the same
 // from a script. Everything from the spin to the kill is the move's: its timing, its effects, its camera and sounds.
-import { loadArt, IMG, ART, SKEL, SKHEAD } from './art.js?v=6';
-import * as AU from './audio.js?v=6';
-import { HEROES, VILLAINS, POSES, RUN, ATK_EYE, RUN_EYE, HEADO, buildChar, drawBlade, drawFist, drawAcc, drawFigure } from './cast.js?v=6';
-import { MOVES } from './moves.js?v=6';
-import { clamp, lerp, ease, rnd, px, pline, crescent } from './fx.js?v=6';
-import { initStory } from './story.js?v=6';
+import { loadArt, IMG, ART, SKEL, SKHEAD } from './art.js?v=7';
+import * as AU from './audio.js?v=7';
+import { HEROES, VILLAINS, POSES, RUN, ATK_EYE, RUN_EYE, HEADO, buildChar, drawBlade, drawFist, drawAcc, drawFigure } from './cast.js?v=7';
+import { MOVES } from './moves.js?v=7';
+import { FAN_MOVES } from './fanmoves.js?v=7';
+import { clamp, lerp, ease, rnd, px, pline, crescent } from './fx.js?v=7';
+import { initStory } from './story.js?v=7';
 // 劇情 story mode (js/story.js) drives this same scene through ST, a set of hooks; ST is null in the free duel, and every
 // story branch below is guarded by it, so the free duel draws exactly as it always has.
 let ST = null;
@@ -194,7 +195,7 @@ function heroFig(g, a, sil, o = {}) {
     gg.save(); gg.imageSmoothingEnabled = false;
     if (o.rot) { const cx = bx + 15, cy = by + 24; gg.translate(cx, cy); gg.rotate(Math.round(o.rot / (Math.PI / 8)) * (Math.PI / 8)); gg.translate(-cx, -cy); }
     if (o.flip) { gg.translate(2 * (bx + 15), 0); gg.scale(-1, 1); }
-    out = drawFigure(gg, C, f, bx, by, fist, ang, { sil, a, shine: o.shine ?? -1, ground: o.clip === false ? undefined : GROUND, wholeFace: true, blade: o.blade,
+    out = drawFigure(gg, C, f, bx, by, fist, ang, { sil, a, shine: o.shine ?? -1, ground: o.clip === false ? undefined : GROUND, wholeFace: true, blade: o.blade, open: o.open,
       preBlade: (fx, fy) => { if (o.trail && !sil) o.trail.forEach(([an, al]) => drawBlade(gg, fx, fy, an, C.blade, al, -1, trail)); } });
     gg.restore();
   };
@@ -401,6 +402,19 @@ function drawEnd(g, w, a, sil) {
     g.restore();
     return;
   }
+  if (E === 'yield') { // he does not fight back: the blade lowered point-down, he stands; at ST.leaveAt he turns and walks into the mist
+    const T0 = ST.leaveAt ?? Infinity, k = ease((w - SEP) / 0.8), ang = lerp(P.ang, Math.PI / 2 - 0.12, k), wk = Math.max(0, w - T0), xs = SX + Math.round(wk * 16);
+    const al = 1 - clamp(wk / 3.2); if (al <= 0) return;
+    if (!sil) shadow(g, xs + 1, 20, 0.45 * al);
+    g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = al;
+    const bob = wk > 0 ? -Math.round(Math.abs(Math.sin(wk * 5.5))) : 0;
+    g.translate(0, bob); placeAt(g, xs);
+    if (wk > 0) { g.translate(2 * SX, 0); g.scale(-1, 1); }   // turned away, toward the far edge
+    g.drawImage(VWHOLE, X, Y);
+    g.globalAlpha = al; drawBlade(g, wx, wy, ang, C.blade, al, -1, flat, { a }); drawFist(g, C, wx, wy, sil);
+    g.restore(); g.globalAlpha = 1;
+    return;
+  }
   if (E === 'break') { // he stands; at ST.breakAt the blade in his hand snaps, the broken half spins down into the snow
     const xs = SX + Math.round(2 * ease((w - SEP) / 0.3)), TB = ST.breakAt ?? Infinity, keep = 0.42;
     if (!sil) shadow(g, xs + 1, 20);
@@ -419,7 +433,7 @@ function drawEnd(g, w, a, sil) {
   }
 }
 function drawCutLine(g, w, x, sil) {
-  if (ST && !endsAs('behead') && w !== HIT) return;
+  if (ST && (ST.soft || (!endsAs('behead') && w !== HIT))) return;
   // the thin line of the cut across his neck: bright in the strike, then again just before the head slides
   let k = 0;
   if (w === HIT) k = 1;
@@ -507,7 +521,7 @@ function renderWorld(t, a) {
   G.setTransform(1, 0, 0, 1, M, M);
   G.globalAlpha = 1; G.globalCompositeOperation = 'source-over';
   const imp = MOVE.impact === undefined ? ['#f4f6ff', '#05050a'] : MOVE.impact;
-  if (imp && (!ST || ST.phase === 'duel') && t >= HIT_R && t < HIT_R + (MOVE.impactDur ?? 0.05)) { // the impact frame: black silhouettes on white (or the move's colours)
+  if (imp && (!ST || (ST.phase === 'duel' && !ST.soft)) && t >= HIT_R && t < HIT_R + (MOVE.impactDur ?? 0.05)) { // the impact frame: black silhouettes on white (or the move's colours)
     G.fillStyle = imp[0]; G.fillRect(-M, -M, worldC.width, worldC.height);
     L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, layerC.width, layerC.height);
     L.setTransform(1, 0, 0, 1, M, M); drawActors(L, w, a, t, true);
@@ -522,7 +536,7 @@ function renderWorld(t, a) {
   drawActors(G, w, a, t, false);
   if (mvOn()) drawDust(G, w);
   if (ST) ST.front(G, a, w, t); else drawFogFront(G, a);
-  if ((!ST || ST.phase === 'duel') && t >= HIT_R && t < HIT_R + FZ + 0.12) drawSpeedLines(G, t, '#ffffff');
+  if ((!ST || (ST.phase === 'duel' && !ST.soft)) && t >= HIT_R && t < HIT_R + FZ + 0.12) drawSpeedLines(G, t, '#ffffff');
   // the scene darkens while he speaks, and a little before the cut (and as the move wants it)
   const dark = ST ? (ST.dark ? ST.dark(t, w) : 0) + (ST.phase === 'duel' && MOVE.dark ? MOVE.dark(t, w) : 0) : clamp((t - 3.4) / 0.6) * (1 - clamp((t - 8.1) / 0.3)) * 0.42 + clamp((t - 8.4) / 0.4) * (1 - clamp((t - 9.4) / 0.6)) * 0.18 + (MOVE.dark ? MOVE.dark(t, w) : 0);
   if (dark > 0) { G.fillStyle = `rgba(2,3,12,${dark})`; G.fillRect(-M, -M, worldC.width, worldC.height); }
@@ -551,7 +565,7 @@ function camera(t) {
 }
 function shake(t, s) {
   let amp = 0;
-  const hs = MOVE.hitShake ?? 5;
+  const hs = ST && ST.soft ? 0 : MOVE.hitShake ?? 5;
   if (t >= HIT_R && t < HIT_R + 0.75) amp = hs * Math.pow(1 - (t - HIT_R) / 0.75, 2);
   if (MOVE.shake) amp = Math.max(amp, MOVE.shake(t, W(t)));
   if (ST && ST.phase !== 'duel' && ST.phase !== 'after') return [0, 0];
@@ -678,7 +692,7 @@ function present(t) {
   } else V.drawImage(worldC, ox, oy, worldC.width * k, worldC.height * k);
   // the flash after the impact frame
   const fl = MOVE.flash === undefined ? '#f4f8ff' : MOVE.flash, d0 = MOVE.impactDur ?? 0.05;
-  if (fl && t >= HIT_R + d0 && t < HIT_R + d0 + 0.27) { V.globalAlpha = 0.85 * (1 - (t - HIT_R - d0) / 0.27); V.fillStyle = fl; V.fillRect(r.x, r.y, r.w, r.h); V.globalAlpha = 1; }
+  if (fl && !(ST && ST.soft) && t >= HIT_R + d0 && t < HIT_R + d0 + 0.27) { V.globalAlpha = 0.85 * (1 - (t - HIT_R - d0) / 0.27); V.fillStyle = fl; V.fillRect(r.x, r.y, r.w, r.h); V.globalAlpha = 1; }
   if (started && mvOn() && MOVE.screen) MOVE.screen(V, r, t, W(t), { k, hitR: HIT_R, neck: NECK, toScr: (x, y) => [ox + (x + M) * k, oy + (y + M) * k], KAI });
   // letterbox
   const bk = ST ? (ST.phase === 'duel' && MOVE.bars ? MOVE.bars(t, W(t)) : ST.bars ?? 0.1) : started && MOVE.bars ? MOVE.bars(t, W(t)) : 0.12;
@@ -734,7 +748,7 @@ function storyEvents(m) { // the story's duel: the move's own sounds, then its e
   const b = endsAs('behead'), ev = [
     [8.62, () => AU.drum(0.8)], [8.7, () => AU.shing()],
     ...(m.sfx || []).map(([w, f]) => [RT(w), () => f(AU)]),
-    ...(m.hitSfx === false ? [] : [[HIT_R, () => AU.slash()]]),
+    ...(m.hitSfx === false || ST.soft ? [] : [[HIT_R, () => AU.slash()]]),
     ...(b ? [[RT(SEP - 0.3), () => AU.ting()], [RT(SEP), () => AU.pop()], ...BOUNCES.map(([bb, v]) => [RT(SEP + bb), () => AU.knock(0.15 + 0.35 * v)])] : []),
     ...(m.settleSfx === false ? [] : [[RT(T_REST - 0.28), () => AU.whoosh(0.25, 500, 2200, 0.25)], [RT(T_REST), () => AU.click()]]),
     ...(b || endsAs('struck') ? [[RT(FALL + FALL_D), () => AU.thud()]] : []),
@@ -860,7 +874,7 @@ const ENGINE = {
   duel(heroSpec, vilSpec, moveId, st) {
     ST = st; started = true; playing = false; frozen = false; startEl.hidden = true; endEl.hidden = true;
     HERO = cast(heroSpec, true); if (vilSpec) VIL = cast(vilSpec, true);
-    MOVE = MOVES.find((m) => m.id === moveId) || MOVES[0];
+    MOVE = MOVES.find((m) => m.id === moveId) || FAN_MOVES.find((m) => m.id === moveId) || MOVES[0];
     applyMove(); prepareVillain(); buildEvents();
   },
   events() { buildEvents(); },

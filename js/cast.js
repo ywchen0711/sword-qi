@@ -25,6 +25,7 @@ export const HEAD_ROWS = [[0, 11, 21], [1, 11, 21], [2, 11, 21], [3, 11, 21], [4
 // shaft/hilt: pole forward / grip behind the fist; gw: guard half-width; glow: a soft light round it
 const STEEL = { len: 34, w: 2, curve: 0, edge: '#e2eaf6', body: '#76839e', guard: '#ffcc61', gw: 2, hilt: 4, grip: '#3a1410', pommel: '#ffcc61' };
 export function drawBlade(g, fx, fy, ang, B, alpha = 1, shine = -1, flat = null, o = {}) {
+  if (B.fan) return drawFan(g, fx, fy, ang, B, o.open ?? (o.noHilt ? 1 : 0), alpha, flat, o);   // 藍霞's folding fan (story mode)
   const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx, sh = B.shaft || 0, L = B.len + sh, s0 = 3 + sh;
   const off = (s) => { const u = clamp((s - s0) / Math.max(1, L - s0)); return (B.curve || 0) * u * u + (B.wave ? Math.sin(s * 0.75) * B.wave : 0); };
   g.globalAlpha = alpha;
@@ -61,6 +62,49 @@ export function drawBlade(g, fx, fy, ang, B, alpha = 1, shine = -1, flat = null,
       g.globalCompositeOperation = 'source-over';
     }
   }
+  g.globalAlpha = 1;
+}
+// ---- a folding fan (摺扇) in place of a blade: B.fan, len (rib length), spread (radians when fully open), rib / ribL
+// (bamboo sticks), silk [two pleat shades], rim, motif (the painted clouds), pin. open 0 = shut (a stick along ang),
+// 1 = a full arc centred on ang. Whole pixels, like the blades.
+export function drawFan(g, fx, fy, ang, F, open = 0, alpha = 1, flat = null, o = {}) {
+  const L = F.len || 13, k = clamp(open), c = (x) => flat || x;
+  g.globalAlpha = alpha;
+  if (F.glow && !flat && alpha > 0.5 && k > 0.5) { // a faint light round the open face
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha * 0.18 * (o.glowK ?? 1);
+    const sp = k * (F.spread || 2.7);
+    for (let r = L * 0.4; r <= L + 2; r += 1) for (let j = 0, n = Math.ceil(sp * r * 1.4); j <= n; j++) { const an = ang - sp / 2 - 0.12 + (sp + 0.24) * j / n; px(g, fx + Math.cos(an) * r, fy + Math.sin(an) * r, F.glow); }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = alpha;
+  }
+  if (k < 0.1) { // shut: a slim stick of folded silk between two outer guards
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    for (let s = -2; s <= L; s += 0.5) {
+      const x = fx + Math.cos(ang) * s, y = fy + Math.sin(ang) * s;
+      px(g, x, y, c(s < 0.5 ? F.rib : s > L - 1.2 ? F.rim : F.silk[1]));
+      if (s > 0.5 && s < L - 0.5) px(g, x + nx, y + ny, c(s > L * 0.4 ? F.silk[0] : F.rib));
+      if (L > 15 && s > L * 0.3 && s < L - 1) px(g, x - nx, y - ny, c(F.rib));
+    }
+    px(g, fx - Math.cos(ang) * 2, fy - Math.sin(ang) * 2, c(F.pin || F.rim));
+    g.globalAlpha = 1; return;
+  }
+  const sp = k * (F.spread || 2.7), a0 = ang - sp / 2, n = Math.max(3, Math.round(k * 11)), rIn = L * 0.4;
+  for (let i = 0; i <= n; i++) { const an = a0 + sp * i / n; for (let s = 1; s < rIn + 0.6; s += 0.5) px(g, fx + Math.cos(an) * s, fy + Math.sin(an) * s, c(i % 2 ? F.rib : F.ribL || F.rib)); }
+  const mid = (rIn + L) / 2;
+  for (let r = rIn; r <= L; r += 0.5) {
+    const m = Math.ceil(sp * r * 1.7);
+    for (let j = 0; j <= m; j++) {
+      const u = j / m, an = a0 + sp * u, seg = Math.min(n - 1, Math.floor(u * n));
+      let col = r > L - 1 ? F.rim : seg % 2 ? F.silk[0] : F.silk[1];
+      if (F.motif && k > 0.6) { // a band of cloud scrolls across the middle of the face, a few drops of light near the rim
+        const d = r - mid, wave = Math.sin(u * 18) * 1.1;
+        if (Math.abs(d - wave) < 0.5 && u > 0.12 && u < 0.88) col = F.motif;
+        else if (r > L - 2.2 && r <= L - 1 && (Math.round(u * 40) % 9 === 0)) col = F.motif;
+      }
+      px(g, fx + Math.cos(an) * r, fy + Math.sin(an) * r, c(col));
+    }
+  }
+  for (const an of [a0, a0 + sp]) for (let s = 1; s <= L; s += 0.5) px(g, fx + Math.cos(an) * s, fy + Math.sin(an) * s, c(F.rib));   // the two guard sticks
+  px(g, fx, fy, c(F.pin || F.rim));
   g.globalAlpha = 1;
 }
 const k3 = (s) => Math.abs(s % 5) < 0.25;
@@ -265,6 +309,56 @@ const ACC = {
     dots(g, x, y, [[-11, 16], [-12, 17], [-11, 17]], L); dots(g, x, y, [[-7, 17], [-7, 18], [-8, 19]], D);
     R(g, x - 11, y + 15, 4, 1, cord); px(g, x - 8, y + 12, cord); px(g, x - 7, y + 11, cord);
   } },
+
+  // ---- for 藍霞篇 (story mode's second tale)
+  hairpin: { layer: 'head', draw(g, x, y, o, a) { // a slender pin through the knot, a bead swinging from it
+    const [pin, bead] = o.c; R(g, x - 7, y - 10, 7, 1, pin); px(g, x - 8, y - 11, pin);
+    const s = Math.round(Math.sin(a * 3) * 0.6); px(g, x - 7 + s, y - 9, pin); px(g, x - 7 + s, y - 8, bead); px(g, x - 7 + s, y - 7, bead);
+  } },
+  bun: { layer: 'head', draw(g, x, y, o) { // a high knot of hair at the back of the crown
+    const [L, M, D] = o.c; rows(g, x, y, [[-12, -5, -2], [-11, -6, -1], [-10, -6, -1], [-9, -5, -2]], M); dots(g, x, y, [[-5, -12], [-6, -11]], L); dots(g, x, y, [[-2, -10], [-3, -9]], D);
+  } },
+  fringe: { layer: 'head', face: true, draw(g, x, y, o) { const [L, M] = o.c; rows(g, x, y, [[-3, -1, 3], [-2, 2, 3]], M); px(g, x, y - 3, L); px(g, x + 3, y - 1, M); } },
+  silvermask: { layer: 'head', face: true, draw(g, x, y, o, a, sil) { // a smooth silver mask over the whole face, two dark slits
+    const [L, M, D] = o.c;
+    rows(g, x, y, [[-4, -1, 3], [-3, -2, 4], [-2, -2, 4], [-1, -2, 4], [0, -2, 4], [1, -2, 4], [2, -1, 4], [3, -1, 3], [4, 0, 2]], M);
+    rows(g, x, y, [[-4, 0, 2], [-3, 0, 1]], L); dots(g, x, y, [[4, -1], [4, 0], [4, 1], [3, 2], [2, 4]], D);
+    R(g, x - 1, y, 2, 1, '#0a0a12'); R(g, x + 2, y, 2, 1, '#0a0a12'); R(g, x, y + 3, 2, 1, D);
+    if (!sil) { g.globalAlpha = 0.6 + 0.3 * Math.sin(a * 3); px(g, x + 1, y - 3, '#ffffff'); g.globalAlpha = 1; }
+  } },
+  oddeye: { layer: 'head', face: true, draw(g, x, y, o, a, sil) { // one eye sunk and hollow, the other pale and staring
+    R(g, x - 1, y - 1, 3, 3, o.c[0]); px(g, x, y, o.c[1]);
+    if (!sil) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.3 * Math.sin(a * 2); px(g, x, y, o.c[1]); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    px(g, x + 3, y, o.c[2] || '#e8f0e0');
+  } },
+  sabreback: { layer: 'back', draw(g, x, y, o) { // a sabre slung across the back, its hilt over the shoulder
+    const [hilt, guard, sheath] = o.c;
+    for (let i = 0; i < 9; i++) px(g, x - 10 + i * 0.5, y + 10 - i * 1.2, sheath);
+    R(g, x - 7, y - 1, 3, 1, guard); for (let i = 1; i <= 4; i++) px(g, x - 5 + i * 0.4, y - 1 - i, hilt);
+  } },
+  scholarcap: { layer: 'head', draw(g, x, y, o, a) { // 方巾: a soft square scholar's cap, its two ribbons down the back
+    const [L, M, D] = o.c;
+    rows(g, x, y, [[-11, -4, 2], [-10, -5, 3], [-9, -5, 3], [-8, -6, 3], [-7, -6, 4], [-6, -6, 4], [-5, -6, 4], [-4, -6, 3]], M);
+    R(g, x - 4, y - 11, 7, 1, L); R(g, x - 6, y - 4, 10, 1, D); px(g, x - 1, y - 8, D); px(g, x - 1, y - 7, D);
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) px(g, x - 7 - k - Math.sin(a * 2 + i * 0.6 + k) * i * 0.12, y - 6 + i * 1.1, k ? D : M);
+  } },
+  greybeard: { layer: 'head', face: true, draw(g, x, y, o) { // a thin scholar's beard and moustache
+    const [M, D] = o.c; rows(g, x, y, [[2, 1, 3], [3, 1, 2], [4, 1, 2], [5, 1, 1], [6, 1, 1], [7, 1, 1]], M); px(g, x + 3, y + 3, D); px(g, x, y + 2, D);
+  } },
+  hump: { layer: 'body', draw(g, x, y, o) { // the hunched back: a hump high between the shoulders, the head pushed forward
+    const [L, M, D] = o.c;
+    rows(g, x, y, [[-2, -9, -6], [-1, -11, -5], [0, -12, -5], [1, -13, -5], [2, -14, -5], [3, -14, -5], [4, -14, -6], [5, -13, -6], [6, -12, -7], [7, -11, -8]], M);
+    dots(g, x, y, [[-9, -2], [-8, -2], [-10, -1], [-11, 0], [-12, 1], [-13, 2]], L); dots(g, x, y, [[-14, 4], [-13, 5], [-12, 6], [-11, 7], [-8, 7], [-7, 6]], D);
+  } },
+  fangs: { layer: 'head', face: true, draw(g, x, y, o) { R(g, x, y + 3, 4, 1, '#140808'); px(g, x + 1, y + 3, o.c); px(g, x + 3, y + 3, o.c); px(g, x + 1, y + 4, o.c); } },
+  wisps: { layer: 'head', draw(g, x, y, o, a) { // thin lank hair hanging from a bald crown
+    const [M, D] = o.c; for (let k = 0; k < 4; k++) for (let i = 0; i < 5 + k; i++) px(g, x - 7 + k * 0.6 + Math.sin(a * 2 + i * 0.5 + k) * 0.4, y - 5 + i, k % 2 ? D : M);
+  } },
+  snakecrest: { layer: 'head', draw(g, x, y, o, a, sil) { // a silver circlet that rises into a coiled snake's head at the brow
+    const [c0, c1, eye] = o.c;
+    R(g, x - 6, y - 4, 10, 1, c0); dots(g, x, y, [[3, -5], [4, -6], [3, -7], [2, -7], [1, -6], [2, -8], [3, -9]], c0); dots(g, x, y, [[4, -9], [4, -8], [-5, -5]], c1);
+    if (!sil) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6 + 0.3 * Math.sin(a * 4); px(g, x + 4, y - 9, eye); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  } },
 };
 export function drawAcc(g, C, layer, x, y, a, sil = false, noface = false) {
   for (const [id, o] of C.acc || []) {
@@ -410,6 +504,60 @@ export const GUARDIANS = [
     qi: { dark: '#1a1a5a', mid: '#9ab0ff', outer: '#5a6aff', light: '#eef2ff', spark: '#ffffff' } }),
 ];
 
+// ---- 藍霞篇: the second tale of story mode (js/story.js, js/storylanxia.js). Her fan is a blade spec with `fan` set
+// (drawBlade draws it as a folding fan, shut at rest, open in the cut). Not in the free-duel picker.
+export const LANXIA = H({ id: 'lanxia', name: '藍霞', title: '一扇開天', look: '書生扇客：藍衣藍氅、淺藍滾邊，黑長髮半束、銀冠束髻、鬢角垂髮，藍色大摺扇，霞藍扇氣',
+  pal: { hair: ['#4a4a6a', '#24243a', '#141424'], skin: ['#ffe2cc', '#ebb496', '#b07c64'], cloak: ['#4a8aff', '#1e4ab8', '#183c98'],
+    metal: ['#9ac4ff', '#3a70d8', '#2452b0', '#1c3c88'], leather: ['#16285a', '#16285a'], cloth: ['#0e1636', '#3a5aa8', '#a8ccff'], eye: '#bfe0ff' },
+  acc: [['longhair', { c: ['#4a4a6a', '#24243a', '#141424'], len: 15 }], ['cap', { c: ['#4a4a6a', '#24243a', '#141424'] }], ['sidelock', { c: ['#4a4a6a', '#24243a'] }],
+    ['topknot', { c: ['#4a4a6a', '#24243a'], pin: '#d8ecff', pin2: '#5ac8ff' }], ['crown', { c: ['#e8f4ff', '#9ac4ff', '#3a5a9a'] }], ['ponytail', { c: ['#4a4a6a', '#24243a', '#141424'], len: 8, ribbon: '#8ec4ff' }]],
+  blade: { fan: true, len: 20, spread: 2.7, rib: '#122a66', ribL: '#2a4a9a', silk: ['#2e64e0', '#5a90ff'], rim: '#d8ecff', motif: '#ffffff', pin: '#e8f4ff', glow: '#5aa0ff' },
+  qi: { dark: '#0e2a8a', mid: '#3a8aff', outer: '#1a5aff', light: '#a8d4ff', spark: '#d8f0ff', smear: '#3a7aff', smearL: '#c8e4ff', trail: '#9ac8ff', flash: '#5ac8ff', flash2: 'rgba(90,200,255,0.5)' }, noseFix: true });
+export const LX_GUARDIANS = [].concat([
+  // 中嶽 太素尊 謝玄微: long white hair over the shoulders, a jade crown, robes of moon-white and gold; an old straight sword held low
+  V({ id: 'lx_zhong', name: '謝玄微', title: '中嶽之主', look: '白長髮披肩、玉冠，月白金紋長袍，古劍低垂；淡金梅白真氣',
+    pal: { hair: ['#ffffff', '#dcdce6', '#a4a4b4'], skin: ['#fbe8da', '#d8b8a4', '#9a7a6a'], cloak: ['#f4f2ea', '#cfc8b4', '#a8a08a'], metal: ['#fff4c8', '#e0c070', '#a88a3a', '#7a6428'], leather: ['#3a3020', '#3a3020'], cloth: ['#24222e', '#5a566e', '#c8c4d8'], eye: '#fff0b0' },
+    acc: [['longhair', { c: ['#ffffff', '#dcdce6', '#a4a4b4'], len: 19 }], ['cap', { c: ['#ffffff', '#dcdce6', '#a4a4b4'] }], ['sidelock', { c: ['#ffffff', '#c8c8d4'] }], ['crown', { c: ['#e8fff4', '#9ad8b8', '#4a8a6a'] }]],
+    pose: 'down', blade: { len: 36, w: 2, curve: 0, edge: '#ffffff', body: '#e8e4d8', guard: '#e0c070', gw: 2, hilt: 5, grip: '#3a3020', pommel: '#fff4c8', glow: '#fff0c0', tassel: '#e8f0ff' },
+    qi: { dark: '#6a5a2a', mid: '#ffe6a0', outer: '#e8c060', light: '#fffaf0', spark: '#ffffff' } }),
+  // 東嶽 前朝君 宇文朔: first in his old silver mask (無面客), then bare: bald crown, a grizzled beard, one hollow eye;
+  // a straight sword in hand and a sabre on his back
+  V({ id: 'lx_dong_m', name: '無面客', title: '東嶽之主', look: '銀面具覆面、光頂灰鬚，玄紫錦袍金甲，手持長劍、背負彎刀；紫金真氣',
+    pal: { hair: ['#ecc0a0', '#c08a6a', '#8a5a44'], skin: ['#ecc0a0', '#c08a6a', '#8a5a44'], cloak: ['#7a3aa0', '#46186a', '#381456'], metal: ['#ffe08a', '#c8962e', '#8e6418', '#644410'], leather: ['#2a1a10', '#2a1a10'], cloth: ['#1a1020', '#3e2a4a', '#7a5a8a'], eye: '#ffd060' },
+    acc: [['bald', { c: ['#ffd8b8', '#c08a6a', '#8a5a44'] }], ['wisps', { c: ['#9a9aa4', '#6a6a74'] }], ['sabreback', { c: ['#2a1a10', '#ffd060', '#5a3a2a'] }], ['silvermask', { c: ['#ffffff', '#c8ccd8', '#7a8090'] }]],
+    pose: 'guard', blade: { len: 34, w: 2, curve: 0, edge: '#fff8e8', body: '#b8a888', guard: '#ffd060', gw: 2.5, hilt: 5, grip: '#2a1a10', pommel: '#ffd060', glow: '#c070ff' },
+    qi: { dark: '#3a0a5a', mid: '#c880ff', outer: '#8a3ad0', light: '#f0d8ff', spark: '#ffe8a0' } }),
+  V({ id: 'lx_dong', name: '宇文朔', title: '東嶽之主', look: '光頂灰鬚、一眼空洞，玄紫錦袍金甲，手持長劍、背負彎刀；紫金真氣',
+    pal: { hair: ['#ecc0a0', '#c08a6a', '#8a5a44'], skin: ['#ecc0a0', '#c08a6a', '#8a5a44'], cloak: ['#7a3aa0', '#46186a', '#381456'], metal: ['#ffe08a', '#c8962e', '#8e6418', '#644410'], leather: ['#2a1a10', '#2a1a10'], cloth: ['#1a1020', '#3e2a4a', '#7a5a8a'], eye: '#ffd060' },
+    acc: [['bald', { c: ['#ffd8b8', '#c08a6a', '#8a5a44'] }], ['wisps', { c: ['#9a9aa4', '#6a6a74'] }], ['sabreback', { c: ['#2a1a10', '#ffd060', '#5a3a2a'] }], ['beard', { c: ['#9a9aa4', '#5a5a64'] }], ['oddeye', { c: ['#2a1418', '#d0ff60', '#f4f0e0'] }]],
+    pose: 'guard', blade: { len: 34, w: 2, curve: 0, edge: '#fff8e8', body: '#b8a888', guard: '#ffd060', gw: 2.5, hilt: 5, grip: '#2a1a10', pommel: '#ffd060', glow: '#c070ff' },
+    qi: { dark: '#3a0a5a', mid: '#c880ff', outer: '#8a3ad0', light: '#f0d8ff', spark: '#ffe8a0' } }),
+  // 西嶽 衡律主 司空讖: a scholar's cap and ink-blue robes, a thin beard; a judge's brush in hand, the star dial floats by him
+  V({ id: 'lx_xi', name: '司空讖', title: '西嶽之主', look: '方巾儒袍、細鬚，墨青長衫，手執判筆，身旁懸周天星盤；青金真氣',
+    pal: { hair: ['#5a5a66', '#30303a', '#1c1c24'], skin: ['#f8dcc4', '#d4a88c', '#94705a'], cloak: ['#3a7a8a', '#1a4a5a', '#143c4a'], metal: ['#e8f0e0', '#a8b8a8', '#6a7a6a', '#4a5a4a'], leather: ['#1a2a2a', '#1a2a2a'], cloth: ['#0e1a20', '#2a4450', '#6a8a94'], eye: '#c8fff0' },
+    acc: [['scholarcap', { c: ['#3a4a5a', '#1c2630', '#0c1218'] }], ['greybeard', { c: ['#5a5a66', '#30303a'] }]],
+    pose: 'point', blade: { len: 18, shaft: 4, w: 2, curve: 0, square: true, edge: '#202020', body: '#101010', guard: '#e8f0e0', gw: 1.5, hilt: 4, grip: '#6a4a2a', pommel: '#e8f0e0' },
+    qi: { dark: '#0a4a4a', mid: '#5af0d0', outer: '#1ab8a0', light: '#d0fff4', spark: '#fff6c8' } }),
+  // 南嶽: first the murdered lord's own face (司幽君 閻滄: black and silver, a dark crown), then the impostor under it
+  // (褚千面): green skin, fangs, a hunched back, lank hair; the scattering threads in his hand
+  V({ id: 'lx_nan_d', name: '閻滄', title: '南嶽之主', look: '黑銀錦袍、玄冠長髮，面白如紙，手握陰鐵短杖；幽綠真氣',
+    pal: { hair: ['#4a4a5a', '#24242e', '#121218'], skin: ['#f4f0ec', '#cec8c4', '#8e8a88'], cloak: ['#2a2a3a', '#14141e', '#0e0e16'], metal: ['#d8dce8', '#8a90a4', '#5a6074', '#40465a'], leather: ['#101018', '#101018'], cloth: ['#08080e', '#1e1e2a', '#4a4a5e'], eye: '#9affb0' },
+    acc: [['longhair', { c: ['#4a4a5a', '#24242e', '#121218'], len: 15 }], ['cap', { c: ['#4a4a5a', '#24242e', '#121218'] }], ['crown', { c: ['#c8ccd8', '#5a6074', '#2a2e3a'] }]],
+    pose: 'low', blade: { len: 22, w: 2, curve: 0, square: true, edge: '#9affb0', body: '#2a3a34', guard: '#5a6074', gw: 2, hilt: 5, grip: '#101018', glow: '#30ff80' },
+    qi: { dark: '#0a3a1a', mid: '#5aff8a', outer: '#1aa84a', light: '#c8ffd8', spark: '#e8ffe8' } }),
+  V({ id: 'lx_nan', name: '褚千面', title: '冒名者', look: '青面獠牙、駝背，稀疏亂髮，破黑袍，指間散魂絲；幽綠真氣',
+    pal: { hair: ['#6a8a6a', '#3a5a3a', '#223a22'], skin: ['#8ac87a', '#5a9a4e', '#346a2e'], cloak: ['#2a2a3a', '#14141e', '#0e0e16'], metal: ['#8a9a7a', '#5a6a4e', '#3a4a32', '#2a3624'], leather: ['#101018', '#101018'], cloth: ['#08080e', '#1e2a1e', '#3e4e3a'], eye: '#ffe040' },
+    acc: [['bald', { c: ['#9ad88a', '#5a9a4e', '#346a2e'] }], ['wisps', { c: ['#6a8a6a', '#3a5a3a'] }], ['hump', { c: ['#7a8a6a', '#3e4a38', '#1a2218'] }], ['fangs', { c: '#f8f4e0' }], ['glow', { c: '#ffe040' }]],
+    pose: 'low', blade: { len: 22, w: 2, curve: 0, square: true, edge: '#9affb0', body: '#2a3a34', guard: '#5a6074', gw: 2, hilt: 5, grip: '#101018', glow: '#30ff80' },
+    qi: { dark: '#0a3a1a', mid: '#5aff8a', outer: '#1aa84a', light: '#c8ffd8', spark: '#e8ffe8' } }),
+  // 北嶽 寒淵主 北堂凜: white furs and a silver snake circlet, an icy palette; a long ice sword
+  V({ id: 'lx_bei', name: '北堂凜', title: '北嶽之主', look: '白狐裘、銀蛇額環，霜藍長髮，冰白甲，冰晶長劍；寒青真氣',
+    pal: { hair: ['#d8ecff', '#9ab8d8', '#5a7898'], skin: ['#f4f4fa', '#d0d4e0', '#9096a8'], cloak: ['#ffffff', '#cfdcec', '#a8b8cc'], metal: ['#e8faff', '#9ad8f0', '#5aa0c8', '#3a7498'], leather: ['#2a3a4e', '#2a3a4e'], cloth: ['#142030', '#3a5a78', '#9ac0e0'], eye: '#6affff' },
+    acc: [['longhair', { c: ['#d8ecff', '#9ab8d8', '#5a7898'], len: 17 }], ['cap', { c: ['#d8ecff', '#9ab8d8', '#5a7898'] }], ['snakecrest', { c: ['#e8f0ff', '#8aa0c0', '#40ff80'] }], ['furcollar', { c: ['#ffffff', '#e0e8f4', '#a8b8cc'] }]],
+    pose: 'high', blade: { len: 38, w: 2, curve: 0, edge: '#ffffff', body: '#bff0ff', back: '#7ad0f0', guard: '#9ad8f0', gw: 2.5, hilt: 5, grip: '#2a3a4e', pommel: '#40ff80', glow: '#7ae8ff', spark: '#e0ffff' },
+    qi: { dark: '#0a4a6a', mid: '#7ae8ff', outer: '#2aa8e0', light: '#e0fbff', spark: '#ffffff' } }),
+]).map((g) => ({ ...g, noseFix: true }));   // the face shaded in each one's own skin, not his armour's colour
+
 // ---- building a character's sheets: the hero sheet and the shoulder sheet, palette-remapped, the eye repainted,
 // and the shoulder frames split into body (head cut away) and head
 const ORIG = { hair: ['#ffd9b9', '#c69985', '#af9785'], skin: ['#ffc98b', '#e1924d', '#a86032'], cloak: ['#ed053e', '#810936', '#800735'],
@@ -454,12 +602,29 @@ function splitHead(sh) { // shoulder sheet -> { body, head } with the head rows 
   }
   return { body, head };
 }
+// The sheet shades the face with one of the armour's colours (#983e1d, the dark metal): under a palette where the
+// armour is blue, silver or gold the nose and cheek would turn that colour. spec.noseFix repaints those face pixels in
+// the character's own skin shadow (the shoulder frames, the attack row and the run row, around the eye).
+function fixNose(c, src, boxes, col) {
+  const x = c.getContext('2d'), s = src.getContext ? src.getContext('2d') : (() => { const t = canvas(src.width, src.height); t.getContext('2d').drawImage(src, 0, 0); return t.getContext('2d'); })();
+  const v = hexN(col), r = v >> 16, g = (v >> 8) & 255, b = v & 255;
+  for (const [x0, y0, w, h] of boxes) {
+    const sd = s.getImageData(x0, y0, w, h).data, d = x.getImageData(x0, y0, w, h);
+    for (let i = 0; i < sd.length; i += 4) if (sd[i + 3] && ((sd[i] << 16) | (sd[i + 1] << 8) | sd[i + 2]) === 0x983e1d) { d.data[i] = r; d.data[i + 1] = g; d.data[i + 2] = b; }
+    x.putImageData(d, x0, y0);
+  }
+}
 export function buildChar(spec, IMG, heroClean) {
   if (spec.skel) return { ...spec, pc: (c) => c };
   const m = paletteMap(spec.pal), eye = spec.pal ? spec.pal.eye : null;
   const shoulder = remap(IMG.shoulder, m, eye);
+  const nose = spec.noseFix && spec.pal && spec.pal.skin ? spec.pal.skin[2] : null;
+  if (nose) fixNose(shoulder, IMG.shoulder, IDLE_EYE.map(([ex, ey], f) => [f * 30 + ex - 3, ey - 1, 6, 5]), nose);
   const C = { ...spec, shoulder, ...splitHead(shoulder), pc: (c) => { const v = m.get(hexN(c)); return v === undefined ? c : '#' + v.toString(16).padStart(6, '0'); } };
-  if (heroClean) C.sheet = spec.original ? IMG.hero : remap(heroClean, m, eye);
+  if (heroClean) {
+    C.sheet = spec.original ? IMG.hero : remap(heroClean, m, eye);
+    if (nose && !spec.original) fixNose(C.sheet, heroClean, [...ATK_EYE.map((e, i) => (e[2] ? null : [i * 81 + e[0] - 3, 162 + e[1] - 1, 6, 5])).filter(Boolean), ...RUN_EYE.map(([ex, ey], f) => [f * RUN.w + ex - 3, RUN.y + ey - 1, 6, 5])], nose);
+  }
   return C;
 }
 // the hero sheet with the attack row's blade and smear taken out (they are drawn in code, in each hero's colours)
@@ -490,7 +655,7 @@ export function drawFigure(g, C, f, bx, by, fist, ang, o = {}) {
     if (o.preBlade) o.preBlade(fx, fy);
     if (o.blade !== false) {
       g.save(); g.beginPath(); g.rect(-1000, -1000, 4000, 1000 + (o.ground ?? 1e4) + 1); g.clip();
-      drawBlade(g, fx, fy, ang, C.blade, 1, o.shine ?? -1, sil ? '#000' : null, { a });
+      drawBlade(g, fx, fy, ang, C.blade, 1, o.shine ?? -1, sil ? '#000' : null, { a, open: o.open });
       g.restore();
     }
     drawFist(g, C, fx, fy, sil);
