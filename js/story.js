@@ -4,16 +4,21 @@
 // the peak sealed. The script is js/storydata.js; the peaks are js/peaks.js.
 // Everything drawn is a function of (chapter, beat, seconds into the beat, the duel's clock), so __sq.story(ch, beat, s)
 // can put any moment on screen for screenshots.
-import * as AU from './audio.js?v=5';
-import { GUARDIANS, POSES } from './cast.js?v=5';
-import { clamp, lerp, ease, easeIn, smooth, rnd, TAU, px, pline, crescent, disc, ring } from './fx.js?v=5';
-import { loadPeaks, SCENES } from './peaks.js?v=5';
-import { CHAPTERS, HERO_ID, HERO_NAME, FIN, FIN_EN, MAP } from './storydata.js?v=5';
+import * as AU from './audio.js?v=6';
+import { GUARDIANS, POSES } from './cast.js?v=6';
+import { clamp, lerp, ease, easeIn, smooth, rnd, TAU, px, pline, crescent, disc, ring } from './fx.js?v=6';
+import { loadPeaks, SCENES } from './peaks.js?v=6';
+import { CHAPTERS, HERO_ID, HERO_NAME, FIN, FIN_EN, MAP } from './storydata.js?v=6';
 
 const PI = Math.PI, STORE = 'swordqi.story';
 const MUSIC = (k) => `assets/music/${k}.mp3`;
 const CPS = 20;                       // characters a second as a line is written out
 const ORDER = ['east', 'west', 'south', 'north', 'centre'];
+// The map is a handscroll: a stretch of 王希孟《千里江山圖》 (Northern Song, 1113, public domain; assets/env/qianli.jpg,
+// 4750x750) with the five peaks marked on it. x, top: each peak's summit in the painting's pixels.
+const SCROLL = new Image(); SCROLL.src = 'assets/env/qianli.jpg?v=1';
+const SW = 4750, SHT = 750;
+const PEAK = { west: { x: 470, top: 262 }, south: { x: 1160, top: 342 }, centre: { x: 2480, top: 44 }, north: { x: 3060, top: 300 }, east: { x: 4460, top: 452 } };
 const norm = (b) => typeof b === 'string' ? { k: b } : b.n ? { k: 'n', t: b.n } : b.a ? { k: 'a', t: b.a } : b.g ? { k: 'g', t: b.g }
   : b.clash ? { k: 'clash', ex: b.clash, name: b.name } : b.run ? { k: 'run', run: b.run } : { k: '?' };
 const TEXT = new Set(['n', 'a', 'g']);
@@ -167,7 +172,7 @@ export function initStory(E) {
       const t0 = tE; tE = Math.min(stop, tE + dt); if (!silent) E.fire(t0, tE);
       if (tE >= stop) { setPhase('after'); return next(); }
     }
-    if (b.k === 'map') { tapHint.classList.toggle('on', !auto && bt > 1.6); if (auto && bt > 3.6) return next(); }
+    if (b.k === 'map') { tapHint.classList.toggle('on', !auto && bt > 1.6); if (auto && bt > (mapDone() === 5 ? 5.2 : 3.6)) return next(); }
     // the camera drifts to who is speaking
     const k = 1 - Math.exp(-dt * (b.k === 'card' ? 1.6 : 3)), T = camTarget(b);
     cam.z += (T.z - cam.z) * k; cam.fx += (T.fx - cam.fx) * k; cam.fy += (T.fy - cam.fy) * k;
@@ -199,7 +204,7 @@ export function initStory(E) {
     if (phase === 'clash') { clashDraw(S, 'vil'); return true; }
     return false;
   }
-  function drawBack(g, a, w, t) { const sc = SCENES[sceneKey]; sc.back(g, a); if (sceneKey === 'map') mapWorld(g, a); }
+  function drawBack(g, a, w, t) { const sc = SCENES[sceneKey]; sc.back(g, a); }
   function drawFront(g, a) { SCENES[sceneKey].front(g, a); }
   function drawOver(g, a, w, t) { if (phase === 'clash' && plan) clashDraw(scene0(g, a), 'fx'); }
   let lastS = null;
@@ -305,25 +310,6 @@ export function initStory(E) {
     if (who === 'hero') K.hero(S, k); else if (who === 'vil') K.vil.call(K, S, k); else if (S.g && lastS) K.fx(S, k);
   }
 
-  // ---- the map: the five peaks in ink on old paper, the road of the climb, a red seal on each one taken
-  const ink = '#2a2018';
-  function mapWorld(g, a) {
-    g.fillStyle = '#b8a678'; g.fillRect(28, 8, 264, 166); g.fillStyle = '#d8c89c'; g.fillRect(30, 10, 260, 162);
-    for (let i = 0; i < 160; i++) { g.globalAlpha = 0.25; px(g, 30 + rnd(i) * 260, 10 + rnd(i + 1) * 162, rnd(i + 2) > 0.5 ? '#a8946a' : '#e8dcb8'); }
-    g.globalAlpha = 1;
-    g.fillStyle = '#5a4630'; g.fillRect(24, 6, 272, 3); g.fillRect(24, 173, 272, 3);   // the scroll's rods
-    const done = mapDone();
-    // the road, in the order of the climb
-    let prev = [160, 172];
-    ORDER.forEach((id, i) => { const m = MAP[id], to = [m.x, m.y - 2], lit = i < done || (i === done && bt > 0.3);
-      const n = Math.round(Math.hypot(to[0] - prev[0], to[1] - prev[1]) / 3);
-      for (let s = 0; s < n; s++) if (s % 2 === 0) px(g, lerp(prev[0], to[0], s / n), lerp(prev[1], to[1], s / n), lit ? '#8a2418' : '#a8946a');
-      prev = to; });
-    for (const id of ORDER) { const m = MAP[id], w = Math.round(m.h * 0.9);
-      for (let x = -w; x <= w; x++) { const u = x / w, top = Math.round(m.y - m.h * Math.pow(1 - Math.abs(u), 1.3) + (rnd(m.x + x) - 0.5) * 2); g.globalAlpha = 0.55; g.fillStyle = u < 0 ? m.c : ink; g.fillRect(m.x + x, top, 1, m.y - top); g.globalAlpha = 1; px(g, m.x + x, top, ink); }
-      g.fillStyle = ink; g.fillRect(m.x - w - 3, m.y, 2 * w + 6, 1);
-      g.globalAlpha = 0.4; for (let x = -w; x <= w; x += 3) px(g, m.x + x, m.y + 2 + (x % 2), ink); g.globalAlpha = 1; }
-  }
   function mapDone() { return Math.max(0, Math.min(5, ch)); }   // after chapter c (1..5) the first c peaks are taken
   // ---- at screen resolution: the technique's name, the map's words and seals, the last words
   function glyph(V, ch2, x, y, size, p, KAI, col = '#f6eedc', glowC = 'rgba(190,20,30,0.9)', fade = 1) {
@@ -338,6 +324,69 @@ export function initStory(E) {
     V.fillStyle = '#b0141f'; V.fillRect(-sz / 2, -sz / 2, sz, sz); V.strokeStyle = '#f2d8c8'; V.lineWidth = Math.max(1, sz * 0.05); V.strokeRect(-sz * 0.4, -sz * 0.4, sz * 0.8, sz * 0.8);
     V.fillStyle = '#f6e6da'; V.font = `700 ${sz * 0.6}px ${KAI}`; V.textAlign = 'center'; V.textBaseline = 'middle'; V.fillText(chr, 0, sz * 0.04); V.restore();
   }
+  // ---- the five-peak map: a mounted handscroll that pans to the peak just taken and stamps its seal; after the
+  // fifth it draws back to show all five
+  function drawScroll(V, r, KAI) {
+    const done = mapDone(), W = r.w, H = r.h;
+    V.save();
+    // brocade behind, the silk mount, the wooden rollers at either end
+    V.fillStyle = '#1c1210'; V.fillRect(r.x, r.y, W, H);
+    V.globalAlpha = 0.07; V.fillStyle = '#d8b070';
+    for (let j = 0; j < 19; j++) for (let x = (j % 2) * W / 32; x < W; x += W / 16) { V.beginPath(); V.arc(r.x + x, r.y + j * H / 18, H * 0.012, 0, TAU); V.fill(); }
+    V.globalAlpha = 1;
+    const mx = r.x + W * 0.05, my = r.y + H * 0.08, mw = W * 0.9, mh = H * 0.84;
+    V.shadowColor = 'rgba(0,0,0,0.6)'; V.shadowBlur = H * 0.03; V.fillStyle = '#e9dfc4'; V.fillRect(mx, my, mw, mh); V.shadowBlur = 0;
+    for (const ex of [mx - W * 0.012, mx + mw - W * 0.004]) { const g2 = V.createLinearGradient(ex, 0, ex + W * 0.016, 0); g2.addColorStop(0, '#3a2414'); g2.addColorStop(0.5, '#8a5a32'); g2.addColorStop(1, '#2a180c'); V.fillStyle = g2; V.fillRect(ex, my - H * 0.02, W * 0.016, mh + H * 0.04); }
+    // the painting window: the view is centred on the peak just taken, panning there from the one before; after the
+    // fifth it draws back to the whole stretch
+    const px0 = mx + mw * 0.035, py0 = my + mh * 0.17, pw = mw * 0.93, ph = mh * 0.7;
+    const at = (i) => PEAK[ORDER[clamp(i, 0, 4)]].x;
+    const pan = ease(clamp((bt - 0.15) / 1.4));
+    let cx = done <= 1 ? at(0) : lerp(at(done - 2), at(done - 1), pan);
+    let vw = SHT * pw / ph;                                    // source width shown at full height
+    if (done === 5) { const z = smooth(clamp((bt - 2.6) / 1.6)); vw = lerp(vw, SW, z); cx = lerp(cx, SW / 2, z); }
+    const k = pw / vw, sx = clamp(cx - vw / 2, 0, SW - vw);
+    const dh = SHT * k, oy = py0 + (ph - dh) / 2;              // when zoomed out the painting is shorter than the window
+    V.fillStyle = '#e9dfc4'; V.fillRect(px0, py0, pw, ph);
+    if (SCROLL.complete && SCROLL.naturalWidth) { V.imageSmoothingEnabled = true; V.imageSmoothingQuality = 'high'; V.drawImage(SCROLL, sx, 0, vw, SHT, px0, oy, pw, dh); }
+    V.strokeStyle = 'rgba(60,40,20,0.55)'; V.lineWidth = 1; V.strokeRect(px0, oy, pw, dh);
+    const toX = (x) => px0 + (x - sx) * k, toY = (y) => oy + y * k;
+    V.save(); V.beginPath(); V.rect(px0, oy, pw, dh); V.clip();
+    // the road of the climb in vermilion, one stage at a time
+    const road = ORDER.map((id) => [toX(PEAK[id].x), toY(PEAK[id].top + 60)]);
+    V.setLineDash([H * 0.012, H * 0.012]); V.lineWidth = Math.max(1.5, H * 0.005); V.lineCap = 'round'; V.strokeStyle = 'rgba(160,24,20,0.85)';
+    for (let i = 1; i < done; i++) {
+      const grow = i === done - 1 && done < 5 ? clamp((bt - 0.2) / 1.2) : 1;
+      const [ax, ay] = road[i - 1], [bx2, by2] = road[i], mxp = (ax + bx2) / 2, myp = Math.max(oy + dh * 0.04, Math.min(ay, by2) - dh * 0.22 - Math.abs(bx2 - ax) * 0.03);   // an arc through the sky above the peaks
+      V.beginPath(); V.moveTo(ax, ay);
+      const N = 40; for (let j = 1; j <= Math.round(N * grow); j++) { const u = j / N, q = 1 - u; V.lineTo(q * q * ax + 2 * q * u * mxp + u * u * bx2, q * q * ay + 2 * q * u * myp + u * u * by2); }
+      V.stroke();
+    }
+    V.setLineDash([]);
+    // a paper label (題簽) by each summit, and a red seal on each one taken
+    const fs = Math.round(H * lerp(0.042, 0.03, done === 5 ? smooth(clamp((bt - 2.6) / 1.6)) : 0));
+    ORDER.forEach((id, i) => {
+      const P = PEAK[id], x = toX(P.x), y = toY(P.top);
+      if (x < px0 - fs * 3 || x > px0 + pw + fs * 3) return;
+      const lw = fs * 1.3, lh = fs * 2.5, lx = x + fs * 0.9, ly = Math.max(oy + fs * 0.3, y - lh * 0.55);
+      V.fillStyle = 'rgba(240,230,205,0.93)'; V.fillRect(lx, ly, lw, lh); V.strokeStyle = 'rgba(70,50,30,0.8)'; V.lineWidth = 1; V.strokeRect(lx + 2, ly + 2, lw - 4, lh - 4);
+      V.fillStyle = '#231a12'; V.font = `700 ${fs}px ${KAI}`; V.textAlign = 'center'; V.textBaseline = 'middle';
+      const label = MAP[id].label; V.fillText(label[0], lx + lw / 2, ly + lh * 0.3); V.fillText(label[1], lx + lw / 2, ly + lh * 0.7);
+      if (i < done) seal(V, x, y + fs * 1.3, Math.round(fs * 1.5), i === done - 1 && done < 5 ? clamp((bt - 1.7) / 0.25) : 1, KAI);
+      else { V.fillStyle = 'rgba(160,24,20,0.6)'; V.beginPath(); V.arc(x, y + fs * 0.6, fs * 0.16, 0, TAU); V.fill(); }
+    });
+    V.restore();
+    // the title on the mount, the attribution, and how far the climb has come
+    V.textAlign = 'center'; V.textBaseline = 'middle'; V.fillStyle = '#2a2018';
+    V.font = `700 ${Math.round(H * 0.06)}px ${KAI}`; V.fillText('五　嶽　圖', r.x + W / 2, my + mh * 0.085);
+    const by = my + mh * 0.935;
+    V.font = `${Math.round(H * 0.024)}px ${KAI}`; V.fillStyle = '#6a5438'; V.textAlign = 'left';
+    V.fillText('底圖：北宋　王希孟《千里江山圖》（局部・公有領域）', px0, by);
+    V.textAlign = 'right'; V.font = `700 ${Math.round(H * 0.034)}px ${KAI}`;
+    if (done < 5) { V.fillStyle = '#5a4630'; V.fillText(done ? `已破 ${done}／5` : `${HERO_NAME}　上山`, px0 + pw, by); }
+    else { V.globalAlpha = clamp((bt - 3.4) / 0.8); V.fillStyle = '#8a1418'; V.fillText('五嶽皆破・天宇武林', px0 + pw, by); }
+    V.restore();
+  }
   function drawScreen(V, r, s, t, KAI) {
     if (!on && !start.hidden) return;
     const b = beat(), u = r.w / VW, X = (x) => r.x + x * u, Y = (y) => r.y + y * u;
@@ -347,18 +396,7 @@ export function initStory(E) {
       V.save(); V.globalAlpha = fade * ease(bt / 0.25); V.fillStyle = gr; V.fillRect(x - cs, y0 - cs * 0.75, cs * 2, step * (name.length - 1) + cs * 1.5); V.restore();
       for (let i = 0; i < name.length; i++) glyph(V, name[i], x, y0 + i * step, cs, clamp((bt - i * 0.08) / 0.18), KAI, '#f6eedc', G ? G.qi.outer : '#fff', fade);
     }
-    if (sceneKey === 'map') {
-      const done = mapDone(), fs = Math.round(r.h * 0.06);
-      V.save(); V.textAlign = 'center'; V.textBaseline = 'middle';
-      V.font = `700 ${Math.round(r.h * 0.07)}px ${KAI}`; V.fillStyle = ink; V.fillText('五 嶽 圖', X(160), Y(22));
-      for (const [i, id] of ORDER.entries()) { const m = MAP[id], side = id === 'north' || id === 'south', lx = side ? X(m.x + m.h * 0.9 + 5) : X(m.x), ly = side ? Y(m.y - m.h * 0.4) : Y(m.y + 9);
-        V.font = `700 ${fs}px ${KAI}`; V.textAlign = side ? 'left' : 'center'; V.fillStyle = ink; V.fillText(m.label, lx, ly);
-        if (i < done) seal(V, X(m.x), Y(m.y - m.h * 0.45), Math.round(r.h * 0.075), i === done - 1 ? clamp((bt - 0.5) / 0.25) : 1, KAI); }
-      V.textAlign = 'center'; V.font = `${Math.round(r.h * 0.045)}px ${KAI}`; V.fillStyle = '#5a4630';
-      if (done < 5) V.fillText(done ? `已破 ${done}／5` : `${HERO_NAME}　上山`, X(268), Y(166));
-      V.restore();
-      if (done === 5 && bt > 0.9) { V.save(); V.globalAlpha = clamp((bt - 0.9) / 0.6); V.font = `700 ${Math.round(r.h * 0.05)}px ${KAI}`; V.fillStyle = '#8a1418'; V.textAlign = 'center'; V.fillText('五嶽皆破・天宇武林', X(250), Y(162)); V.restore(); }
-    }
+    if (sceneKey === 'map') drawScroll(V, r, KAI);
     if (b.k === 'fin') { // the last words: two columns, then the line in English
       const cs = Math.round(r.h * 0.1), step = cs * 1.1;
       FIN.forEach((line, j) => { const x = r.x + r.w * (0.72 - j * 0.12), y0 = r.y + r.h * 0.2;

@@ -2,8 +2,8 @@
 // Castle II's CC0 sets, see CREDITS.md) recoloured onto that peak's light the same way js/art.js recolours the duel's
 // moonlit backdrop, with peaks, sea of clouds, pines, bamboo, a stele, a temple and steps drawn in code, and the weather
 // in front. Everything is whole pixels in the 320x180 world buffer, the feet line at y = 150; `a` is the ambient clock.
-import { IMG, recolour } from './art.js?v=5';
-import { clamp, lerp, rnd, px, pline, disc, ring } from './fx.js?v=5';
+import { IMG, recolour } from './art.js?v=6';
+import { clamp, lerp, rnd, px, pline, disc, ring } from './fx.js?v=6';
 
 const VW = 320, VH = 180, M = 10, GROUND = 150;
 const FILES = {

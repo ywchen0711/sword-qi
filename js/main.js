@@ -4,12 +4,12 @@
 // scrubbed (window.__sq.seek(t)) for screenshots. The swordsman and his opponent are picked from the cast (js/cast.js)
 // on the title screen, with one of the twenty finishing moves (js/moves.js); window.__sq.pick(h, v, m) does the same
 // from a script. Everything from the spin to the kill is the move's: its timing, its effects, its camera and sounds.
-import { loadArt, IMG, ART, SKEL, SKHEAD } from './art.js?v=5';
-import * as AU from './audio.js?v=5';
-import { HEROES, VILLAINS, POSES, RUN, ATK_EYE, RUN_EYE, HEADO, buildChar, drawBlade, drawFist, drawAcc, drawFigure } from './cast.js?v=5';
-import { MOVES } from './moves.js?v=5';
-import { clamp, lerp, ease, rnd, px, pline, crescent } from './fx.js?v=5';
-import { initStory } from './story.js?v=5';
+import { loadArt, IMG, ART, SKEL, SKHEAD } from './art.js?v=6';
+import * as AU from './audio.js?v=6';
+import { HEROES, VILLAINS, POSES, RUN, ATK_EYE, RUN_EYE, HEADO, buildChar, drawBlade, drawFist, drawAcc, drawFigure } from './cast.js?v=6';
+import { MOVES } from './moves.js?v=6';
+import { clamp, lerp, ease, rnd, px, pline, crescent } from './fx.js?v=6';
+import { initStory } from './story.js?v=6';
 // 劇情 story mode (js/story.js) drives this same scene through ST, a set of hooks; ST is null in the free duel, and every
 // story branch below is guarded by it, so the free duel draws exactly as it always has.
 let ST = null;

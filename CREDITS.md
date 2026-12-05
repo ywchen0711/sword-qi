@@ -65,3 +65,10 @@ story, its characters and every line are original writing for this scene.
 The backdrops are recoloured in the page to a moonlit palette; the blades and other weapons, the characters' accessories,
 the sword-qi, sparks, spray and dust are drawn in code. The characters' names and titles are invented for this scene. Sound effects are synthesized in the browser (WebAudio); the spoken line uses the browser's own
 voice (Web Speech API) when it has a Chinese one, in the free duel only; story mode has no voice.
+
+## The five-peak map (story mode)
+
+The map is a stretch of **王希孟《千里江山圖》 *A Thousand Li of Rivers and Mountains*** (Wang Ximeng, Northern Song,
+1113; Palace Museum, Beijing). The painting is in the **public domain**. Source scan: Wikimedia Commons,
+<https://commons.wikimedia.org/wiki/File:Wang_Ximeng._A_Thousand_Li_of_Rivers_and_Mountains._(Complete,_51,3x1191,5_cm)._1113._Palace_museum,_Beijing.jpg>,
+cropped (x 11000–20500) and scaled to `assets/env/qianli.jpg`.
