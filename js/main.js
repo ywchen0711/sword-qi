@@ -396,7 +396,7 @@ function drawSpeedLines(g, t, color) {
 function drawActors(g, w, a, t, sil) {
   drawSoldier(g, w, a, sil);
   drawHead(g, w, sil);
-  drawHero(g, w, a, t, sil);
+  if (startEl.hidden) drawHero(g, w, a, t, sil);   // on the title screen the picker shows him instead (he'd stand behind the buttons)
   drawQi(g, w, sil);
 }
 function renderWorld(t, a) {
