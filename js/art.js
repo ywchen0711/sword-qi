@@ -1,4 +1,5 @@
 // The art: Moonshadow Castle II's hero and skeleton soldier sheets and its moonlit backdrops (open packs, see CREDITS.md).
+// The cast (js/cast.js) is built from the hero sheet: ART.heroClean is it with the attack row's blade taken out.
 // Backdrops are recoloured onto a cold moonlight palette the same way Moonshadow's env.js does it: each pixel's brightness
 // mapped onto three colours (dark -> mid -> light), keeping transparency.
 const FILES = {
@@ -9,6 +10,7 @@ const FILES = {
   sky: 'assets/env/sky.png', mountains: 'assets/env/mountains.png', silhouette: 'assets/env/silhouette.png',
   graves: 'assets/env/graves.png', clouds: 'assets/env/clouds.png', tiles: 'assets/env/cemetery-tiles.png',
 };
+import { cleanHeroSheet } from './cast.js?v=2';
 export const IMG = {};
 export const ART = {};
 
@@ -54,5 +56,6 @@ export function loadArt(soldierFrame) {
     ART.fog = recolour(IMG.clouds, ['#000000', '#05080e', '#44587a']);
     ART.ground = recolour(IMG.tiles, ['#020304', '#0c1820', '#3c6670'], [64, 55, 64, 41]);
     Object.assign(ART, cutSoldier(soldierFrame));
+    ART.heroClean = cleanHeroSheet(IMG.hero);
   });
 }

@@ -4,21 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>劍氣 Sword Qi</title>
-<meta name="description" content="A short pixel-art scene: a swordsman rests his blade on his shoulder, speaks one line, and lets the sword-qi fly. Art from Moonshadow Castle II.">
+<meta name="description" content="A short pixel-art scene: pick one of ten swordsmen and one of ten villains; the swordsman rests his blade on his shoulder, speaks one line, and lets the sword-qi fly. Art from Moonshadow Castle II.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="start">
   <div class="title">劍　氣</div>
   <div class="sub">SWORD QI · 月影城 II 小品</div>
-  <button id="play" type="button">▶ 點擊播放　Play</button>
-  <div class="hint">有聲音 · with sound</div>
+  <div id="picker">
+    <div class="card" data-side="h">
+      <button class="arr" type="button" data-d="-1" aria-label="上一位劍客">◀</button>
+      <canvas class="por" width="60" height="52"></canvas>
+      <div class="who"><div class="role">劍客 <span class="num"></span></div><div class="ttl"></div><div class="nm"></div></div>
+      <button class="arr" type="button" data-d="1" aria-label="下一位劍客">▶</button>
+    </div>
+    <div class="vs">對</div>
+    <div class="card" data-side="v">
+      <button class="arr" type="button" data-d="-1" aria-label="上一位對手">◀</button>
+      <canvas class="por" width="60" height="52"></canvas>
+      <div class="who"><div class="role">對手 <span class="num"></span></div><div class="ttl"></div><div class="nm"></div></div>
+      <button class="arr" type="button" data-d="1" aria-label="下一位對手">▶</button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="rand" type="button">隨機　Random</button>
+    <button id="play" type="button">▶ 點擊播放　Play</button>
+  </div>
+  <div class="hint">有聲音 · with sound<span class="keys"> · ←→ 劍客　↑↓ 對手</span></div>
 </div>
 <button id="snd" type="button" aria-label="Sound on / off" title="Sound on / off">🔊</button>
-<button id="replay" type="button" hidden>再看一次　Replay</button>
+<div id="endbtns" hidden>
+  <button id="replay" type="button">再看一次　Replay</button>
+  <button id="swap" type="button">換人　Change</button>
+</div>
 <a id="credit" href="CREDITS.md" target="_blank" rel="noopener">Art &amp; music: open packs (CC0 / CC-BY) — credits</a>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

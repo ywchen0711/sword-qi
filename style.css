@@ -1,7 +1,7 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 body { color: #e8e0d0; font-family: Georgia, "Times New Roman", serif; -webkit-tap-highlight-color: transparent; user-select: none; }
 #view { position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
-#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; cursor: pointer;
+#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; padding: 12px 16px; box-sizing: border-box;
   background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 10, 0.25), rgba(0, 0, 6, 0.8)); opacity: 0; transition: opacity 0.6s; }
 body.ready #start { opacity: 1; }
 #start[hidden] { display: none; }
@@ -10,12 +10,34 @@ body.ready #start { opacity: 1; }
 #start .sub { letter-spacing: 0.35em; font-size: clamp(11px, 2vh, 18px); color: #a9b8d4; }
 #start .hint { font-size: clamp(11px, 1.7vh, 15px); color: #7f8ba3; }
 button { font: inherit; cursor: pointer; }
-#play, #replay { margin-top: 1vh; padding: 0.7em 1.6em; font-size: clamp(15px, 2.6vh, 24px); color: #f6eedc; background: rgba(120, 10, 20, 0.55);
+#play, #replay, #swap, #rand { margin-top: 1vh; padding: 0.7em 1.6em; font-size: clamp(15px, 2.6vh, 24px); color: #f6eedc; background: rgba(120, 10, 20, 0.55);
   border: 1px solid rgba(255, 210, 190, 0.55); border-radius: 2px; letter-spacing: 0.12em; box-shadow: 0 0 24px rgba(190, 20, 30, 0.45);
   font-family: "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", Georgia, serif; }
-#play:hover, #replay:hover { background: rgba(160, 20, 30, 0.75); }
-#replay { position: fixed; left: 50%; bottom: max(2.2vh, env(safe-area-inset-bottom)); transform: translateX(-50%); animation: rise 0.6s ease-out; }
-#replay[hidden] { display: none; }
+#play:hover, #replay:hover, #swap:hover { background: rgba(160, 20, 30, 0.75); }
+#rand, #swap { background: rgba(10, 16, 34, 0.6); border-color: rgba(190, 205, 235, 0.45); box-shadow: none; }
+#rand:hover { background: rgba(30, 44, 80, 0.8); }
+#start .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+#endbtns { position: fixed; left: 50%; bottom: max(2.2vh, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 12px; animation: rise 0.6s ease-out; white-space: nowrap; }
+#endbtns[hidden] { display: none; }
+/* the picker: a card for the swordsman and one for his opponent, side by side (stacked on a narrow portrait screen) */
+#picker { display: flex; align-items: center; gap: 10px; }
+.card { display: grid; grid-template-columns: 44px auto 7.5em 44px; align-items: center; gap: 6px; padding: 6px; background: rgba(4, 6, 16, 0.62);
+  border: 1px solid rgba(190, 205, 235, 0.22); border-radius: 3px; }
+.card .por { width: 120px; height: 104px; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
+.card .arr { width: 44px; height: 44px; padding: 0; font-size: 18px; color: #e8e0d0; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 50%; }
+.card .arr:hover { background: rgba(160, 20, 30, 0.55); }
+.card .who { text-align: left; line-height: 1.25; }
+.card .role { font-size: 11px; letter-spacing: 0.2em; color: #7f8ba3; }
+.card .num { letter-spacing: 0; }
+.card .ttl { font: 700 19px "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", "Noto Serif TC", serif; color: #f6eedc; text-shadow: 0 0 8px rgba(190, 20, 30, 0.7); white-space: nowrap; }
+.card .nm { font: 15px "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", "Noto Serif TC", serif; color: #c9b48a; letter-spacing: 0.15em; }
+.card[data-side="v"] .ttl { text-shadow: 0 0 8px rgba(120, 30, 160, 0.8); }
+.vs { font: 700 22px "DFKai-SB", "BiauKai", "Kaiti TC", "STKaiti", "KaiTi", serif; color: #b0141f; text-shadow: 0 0 6px #000; }
+@media (min-width: 1000px) and (min-height: 640px) { .card .por { width: 180px; height: 156px; } .card { grid-template-columns: 44px auto 8.5em 44px; } .card .ttl { font-size: 22px; } }
+@media (max-width: 760px) and (orientation: portrait) { #picker { flex-direction: column; gap: 4px; } }
+@media (max-height: 460px) { #start { gap: 1.2vh; } #start .title { font-size: 42px; } #start .sub, #start .hint { display: none; } .card .por { width: 90px; height: 78px; }
+  #play, #rand { padding: 0.45em 1.2em; margin-top: 0; } }
+@media (hover: none) { .keys { display: none; } }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #snd { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 22px;
   background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%; color: #fff; z-index: 5; }

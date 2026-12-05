@@ -1,9 +1,11 @@
 // 劍氣 Sword Qi — a short pixel-art scene with Moonshadow Castle II's art. Everything is drawn into a small 320x180 buffer
 // (plus a margin for screen shake) and scaled up by whole pixels; the text is drawn on top at screen resolution.
 // The scene is a pure function of the timeline time t (seeded randomness, a precomputed fall for the head), so it can be
-// scrubbed (window.__sq.seek(t)) for screenshots.
-import { loadArt, IMG, ART, SKEL, SKHEAD } from './art.js';
-import * as AU from './audio.js';
+// scrubbed (window.__sq.seek(t)) for screenshots. The swordsman and his opponent are picked from the cast (js/cast.js)
+// on the title screen; window.__sq.pick(h, v) does the same from a script.
+import { loadArt, IMG, ART, SKEL, SKHEAD } from './art.js?v=2';
+import * as AU from './audio.js?v=2';
+import { HEROES, VILLAINS, POSES, RUN, ATK_EYE, RUN_EYE, HEADO, buildChar, drawBlade, drawFist, drawAcc, drawFigure } from './cast.js?v=2';
 
 const VW = 320, VH = 180, M = 10;            // view size, margin round it for the shake
 const GROUND = 150, HX = 92, SX = 226;       // the feet line, the swordsman, where the soldier stops
@@ -90,44 +92,6 @@ function drawMotes(g, a) {
 
 // ---- the swordsman
 const SH = -Math.PI + 0.3;                           // the blade's angle resting on his shoulder (lying back over it, tip up a little)
-const FIST = [[0, 0], [1, -1], [0, 0], [0, 0]];       // per idle frame: where his fist (and shoulder) move with his breathing
-const HEADO = [[0, 0], [1, -1], [0, 0], [1, 1]];      // and his head
-function drawBlade(g, fx, fy, ang, alpha = 1, shine = -1, color = null) {
-  const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx, Ln = 34;
-  g.globalAlpha = alpha;
-  for (let s = 3; s <= Ln; s += 0.5) {
-    const x = fx + dx * s, y = fy + dy * s, lit = shine >= 0 && Math.abs(s - lerp(3, Ln, shine)) < 2.5;
-    px(g, x, y, color || (lit ? '#ffffff' : '#e2eaf6'));
-    if (s < Ln - 4) px(g, x + nx, y + ny, color || (lit ? '#dff0ff' : '#76839e'));
-  }
-  for (let k = -2; k <= 2; k += 0.5) px(g, fx + dx * 2 + nx * k, fy + dy * 2 + ny * k, color || '#ffcc61');
-  for (let s = -4; s <= 1; s += 0.5) px(g, fx + dx * s, fy + dy * s, color || (s < -3 ? '#ffcc61' : '#3a1410'));
-  g.globalAlpha = 1;
-}
-// his front arm: upper arm from the shoulder to the elbow, forearm to the fist. With the fist low (on the planted
-// sword's hilt) the arm hangs nearly straight; raised to his shoulder it bends, the elbow out in front of his chest.
-function drawArm(g, bx, by, fx, fy, sil) {
-  const D = sil ? '#000' : '#130a1b', B = sil ? '#000' : '#983e1d', S = sil ? '#000' : '#671915', O = sil ? '#000' : '#bc6c17';
-  const sx = bx + 21, sy = by + 15, bend = clamp((by + 18 - fy) / 6);
-  const ex = lerp((sx + fx) / 2 + 1, bx + 25 + (fx - bx - 24) * 0.5, bend), ey = lerp((sy + fy) / 2 + 1, Math.min(by + 21, fy + 8), bend);
-  for (let k = 0; k <= 1; k += 0.1) {                   // the sleeve, three pixels thick
-    const x = lerp(sx, ex, k), y = lerp(sy, ey, k);
-    px(g, x, y, D); px(g, x + 1, y, D); px(g, x - 1, y + 1, D); px(g, x + 2, y, sil ? '#000' : '#3b2a4e');  // moonlit edge
-  }
-  for (let k = 0; k <= 1; k += 0.1) {                   // the leather bracer down or up to the wrist
-    const x = lerp(ex, fx + 1, k), y = lerp(ey, fy + 2, k);
-    px(g, x, y, S); px(g, x + 1, y, B); px(g, x + 2, y, S);
-  }
-  px(g, ex + 1, ey - 1, O);                             // a glint of the bracer's buckle
-}
-function drawFist(g, fx, fy, sil) {
-  const B = sil ? '#000' : '#983e1d', S = sil ? '#000' : '#671915', O = sil ? '#000' : '#bc6c17';
-  const H = sil ? '#000' : '#e1924d', x = Math.round(fx), y = Math.round(fy);
-  g.fillStyle = S; g.fillRect(x - 2, y - 2, 5, 5);      // a dark rim so the glove stands out from the night
-  g.fillStyle = B; g.fillRect(x - 1, y - 1, 3, 3);
-  g.fillStyle = H; g.fillRect(x - 1, y - 1, 3, 1);      // the knuckles catching the moonlight
-  g.fillStyle = O; g.fillRect(x - 1, y, 1, 1);
-}
 // The choreography. He stands with his back to the soldier, his sword planted in the earth before him, his hand on
 // the hilt. As he speaks he draws it out of the ground and swings it back onto his shoulder. Just before the cut he
 // spins round to face the soldier; after the kill he lays the blade on his shoulder again and turns his back.
@@ -157,76 +121,81 @@ function heroPose(w, a) {
   return { kind: 'shoulder', frame, fist: REST, ang: SH, flip: w >= T_AWAY, turn: w >= T_AWAY && w < T_AWAY + 0.12 };
 }
 function drawHero(g, w, a, t, sil) {
-  const p = heroPose(w, a);
+  const C = HERO, Q = C.qi, p = heroPose(w, a), flat = sil ? '#000' : null;
   if (!sil) shadow(g, HX + (p.kind === 'attack' && p.i >= 2 ? 4 : 1), p.kind === 'attack' && p.i >= 2 ? 30 : 20);
   if (p.kind === 'attack') {
-    g.drawImage(IMG.hero, p.i * 81, 162, 81, 41, HX - 30, GROUND - 41, 81, 41);
+    const X = HX - 30, Y = GROUND - 41, [ex, ey, noface] = ATK_EYE[p.i];
+    g.drawImage(C.sheet, p.i * 81, 162, 81, 41, X, Y, 81, 41);
+    for (const layer of ['back', 'body', 'head']) drawAcc(g, C, layer, X + ex, Y + ey, a, sil, !!noface);
+    // his own blade (the sheet's is erased): mid-swing, then held out level after the cut
+    if (p.i === 2 && !C.original) drawBlade(g, X + 56, Y + 13, 0.06, C.blade, 1, -1, flat, { noHilt: true, a });
+    if (p.i === 3 && !C.original) drawBlade(g, X + 50, Y + 11, 0, C.blade, 1, -1, flat, { noHilt: true, a });
     if (p.smear && !sil) { // the arc of the cut, glowing
-      g.globalCompositeOperation = 'lighter';
-      crescent(g, HX + 4, GROUND - 22, 30, 9, -0.12, '#4a90ff', 0.45, 0.7);
-      crescent(g, HX + 4, GROUND - 22, 29, 5, -0.12, '#bfe2ff', 0.8, 0.7);
+      g.globalCompositeOperation = Q.ink ? 'source-over' : 'lighter';
+      crescent(g, HX + 4, GROUND - 22, 30, 9, -0.12, Q.smear || Q.mid, 0.45, 0.7);
+      crescent(g, HX + 4, GROUND - 22, 29, 5, -0.12, Q.smearL || Q.light, 0.8, 0.7);
       g.globalCompositeOperation = 'source-over';
       crescent(g, HX + 4, GROUND - 22, 29, 2, -0.12, '#ffffff', 1, 0.7);
     }
     return;
   }
-  const f = p.frame, bx = HX - 12, by = GROUND - 43, [fx0, fy0] = FIST[f], [hx, hy] = HEADO[f];
-  const fx = bx + p.fist[0] + fx0, fy = by + p.fist[1] + fy0;
-  g.save();
-  if (p.flip) { g.translate(2 * (bx + 15), 0); g.scale(-1, 1); }   // mirrored about his middle: his back to the soldier
-  g.drawImage(IMG.shoulder, f * 30, 0, 30, 43, bx, by, 30, 43);
-  drawArm(g, bx + fx0, by + fy0, fx, fy, sil);
-  if (p.trail && !sil) for (let j = 4; j >= 1; j--) drawBlade(g, fx, fy, lerp(0.15, SH, ease(p.k - j * 0.07)), 0.18 * (5 - j) / 4, -1, '#a8d4ff');
-  if (p.swing > 0.05 && p.swing < 0.95 && !sil) for (let j = 3; j >= 1; j--) drawBlade(g, fx, fy, p.ang - j * 0.22, 0.12 * (4 - j), -1, '#a8d4ff');
+  const f = p.frame, bx = HX - 12, by = GROUND - 43, trail = Q.trail || Q.light;
   let shine = -1;
   for (const s of [6.1, 7.1, 8.48]) if (t >= s && t < s + 0.4) shine = (t - s) / 0.4;
-  g.save(); g.beginPath(); g.rect(-1000, -1000, 4000, 1000 + GROUND + 1); g.clip();   // the point, while planted, is in the earth
-  drawBlade(g, fx, fy, p.ang, 1, shine, sil ? '#000' : null);
-  g.restore();
+  g.save();
+  if (p.flip) { g.translate(2 * (bx + 15), 0); g.scale(-1, 1); }   // mirrored about his middle: his back to the soldier
+  // the body, arm, blade (its point, while planted, in the earth) and fist; then the head and what he wears on it over the blade
+  const r = drawFigure(g, C, f, bx, by, p.fist, p.ang, { sil, a, shine, ground: GROUND, wholeFace: true, preBlade: (fx, fy) => {
+    if (p.trail && !sil) for (let j = 4; j >= 1; j--) drawBlade(g, fx, fy, lerp(0.15, SH, ease(p.k - j * 0.07)), C.blade, 0.18 * (5 - j) / 4, -1, trail);
+    if (p.swing > 0.05 && p.swing < 0.95 && !sil) for (let j = 3; j >= 1; j--) drawBlade(g, fx, fy, p.ang - j * 0.22, C.blade, 0.12 * (4 - j), -1, trail);
+  } });
+  const { fx, fy, ex, ey } = r;
   if (p.ang === UP && !sil) { px(g, fx + 0, GROUND, '#2a2a36'); px(g, fx - 2, GROUND, '#2a2a36'); px(g, fx + 2, GROUND, '#2a2a36'); }  // churned earth round the blade
-  // the face goes back over the blade, so it lies behind his neck; then the fist on top of the hilt
-  g.drawImage(IMG.shoulder, f * 30 + 11, 0, 10, 12 + hy, bx + 11, by, 10, 12 + hy);
-  drawFist(g, fx, fy, sil);
-  if (!sil && w >= 8.48 && w < 8.9) { // his eye flashes red before the cut
-    const k = Math.sin(clamp((w - 8.48) / 0.42) * Math.PI), ex = bx + 16 + hx, ey = by + 9 + hy;
+  if (!sil && w >= 8.48 && w < 8.9) { // his eye flashes before the cut
+    const k = Math.sin(clamp((w - 8.48) / 0.42) * Math.PI);
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = k;
-    g.fillStyle = '#ff3040'; g.fillRect(ex - 1, ey, 3, 1); g.fillRect(ex, ey - 1, 1, 3);
-    g.fillStyle = 'rgba(255,40,60,0.5)'; g.fillRect(ex - 3, ey, 7, 1);
+    g.fillStyle = Q.flash; g.fillRect(ex - 1, ey, 3, 1); g.fillRect(ex, ey - 1, 1, 3);
+    if (Q.flash2) g.fillStyle = Q.flash2; else g.globalAlpha = k * 0.5;
+    g.fillRect(ex - 3, ey, 7, 1);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
   if (!sil && shine >= 0 && t >= 8.48) { // a star on the blade tip
-    const k = Math.sin(shine * Math.PI), tx = fx + Math.cos(p.ang) * 34, ty = fy + Math.sin(p.ang) * 34, r = Math.round(1 + k * 4);
+    const L = C.blade.len + (C.blade.shaft || 0), k = Math.sin(shine * Math.PI), tx = fx + Math.cos(p.ang) * L, ty = fy + Math.sin(p.ang) * L, rr = Math.round(1 + k * 4);
     g.globalAlpha = k; g.fillStyle = '#ffffff';
-    g.fillRect(Math.round(tx) - r, Math.round(ty), 2 * r + 1, 1); g.fillRect(Math.round(tx), Math.round(ty) - r, 1, 2 * r + 1);
+    g.fillRect(Math.round(tx) - rr, Math.round(ty), 2 * rr + 1, 1); g.fillRect(Math.round(tx), Math.round(ty) - rr, 1, 2 * rr + 1);
     g.globalAlpha = 1;
   }
   g.restore();
   if (p.turn && !sil) { // the spin: a few speed streaks of his cloak
-    g.globalAlpha = 0.5; g.fillStyle = '#ed053e';
+    g.globalAlpha = 0.5; g.fillStyle = C.pc('#ed053e');
     for (let i = 0; i < 4; i++) g.fillRect(bx - 4 + i * 2, by + 16 + i * 5, 10 + i * 3, 1);
     g.globalAlpha = 1;
   }
 }
 
-// ---- the sword-qi
-const Q_START = [HX + 30, GROUND - 25], Q_HIT = [SX - 7, GROUND - 42];
-const QV = [(Q_HIT[0] - Q_START[0]) / (HIT - QI0), (Q_HIT[1] - Q_START[1]) / (HIT - QI0)];
-const QANG = Math.atan2(QV[1], QV[0]);
+// ---- the sword-qi (it flies at the opponent's neck; Q_HIT is set when he is picked)
+const Q_START = [HX + 30, GROUND - 25];
+let Q_HIT = [SX - 7, GROUND - 42], QV = [0, 0], QANG = 0;
+function aimQi(neckY) {
+  Q_HIT = [SX - 7, neckY];
+  QV = [(Q_HIT[0] - Q_START[0]) / (HIT - QI0), (Q_HIT[1] - Q_START[1]) / (HIT - QI0)];
+  QANG = Math.atan2(QV[1], QV[0]);
+}
 const qiPos = (w) => [Q_START[0] + QV[0] * (w - QI0), Q_START[1] + QV[1] * (w - QI0)];
 const qiR = (w) => 9 + 9 * ease((w - QI0) / 0.08);
 function drawQi(g, w, sil) {
   if (w < QI0) return;
   const fade = w > HIT ? 1 - clamp((w - HIT - 0.1) / 0.25) : 1;
   if (fade <= 0) return;
-  const [x, y] = qiPos(w), R = qiR(w);
+  const [x, y] = qiPos(w), R = qiR(w), Q = HERO.qi;
   if (sil) { crescent(g, x, y, R, 7, QANG, '#000', 1); return; }
-  g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = Q.ink ? 'source-over' : 'lighter';   // ink qi darkens instead of glowing
   for (let k = 12; k >= 1; k--) { // afterimages
     const wk = w - k * 0.009; if (wk < QI0) continue;
-    const [ax, ay] = qiPos(wk); crescent(g, ax, ay, qiR(wk) - k * 0.4, 5, QANG, k > 6 ? '#16348a' : '#2f6ee8', 0.42 * (1 - k / 13) * fade);
+    const [ax, ay] = qiPos(wk); crescent(g, ax, ay, qiR(wk) - k * 0.4, 5, QANG, k > 6 ? Q.dark : Q.mid, 0.42 * (1 - k / 13) * fade);
   }
-  crescent(g, x, y, R + 2, 11, QANG, '#2a64ff', 0.45 * fade);
-  crescent(g, x, y, R + 1, 7, QANG, '#8cc8ff', 0.8 * fade);
+  crescent(g, x, y, R + 2, 11, QANG, Q.outer, 0.45 * fade);
+  crescent(g, x, y, R + 1, 7, QANG, Q.light, 0.8 * fade);
   g.globalCompositeOperation = 'source-over';
   crescent(g, x, y, R, 3, QANG, '#ffffff', fade);
   // sparks shed along the way
@@ -236,12 +205,12 @@ function drawQi(g, w, sil) {
     const [sx, sy] = qiPos(ts), off = (rnd(i + 1) - 0.5) * 2 * qiR(ts) * 0.9;
     const x0 = sx + Math.cos(QANG + Math.PI / 2) * off, y0 = sy + Math.sin(QANG + Math.PI / 2) * off;
     const vx = -15 - rnd(i + 2) * 45, vy = (rnd(i + 3) - 0.5) * 40 + 10;
-    g.globalAlpha = 1 - age / life; px(g, x0 + vx * age, y0 + vy * age + 30 * age * age, i % 3 ? '#bfe4ff' : '#ffffff');
+    g.globalAlpha = 1 - age / life; px(g, x0 + vx * age, y0 + vy * age + 30 * age * age, i % 3 ? Q.spark : '#ffffff');
   }
   g.globalAlpha = 1;
 }
 
-// ---- the soldier
+// ---- the opponent
 const sStagger = (w) => { // small steps back once his head is gone
   const k = [[SEP, 0], [SEP + 0.12, 1], [SEP + 0.3, 2], [SEP + 0.45, 3], [SEP + 0.55, 2], [FALL, 3]];
   for (let i = k.length - 1; i >= 0; i--) if (w >= k[i][0]) return k[i][1];
@@ -257,6 +226,7 @@ function drawSkel(g, row, frame, x, y = GROUND) {
   g.restore();
 }
 function drawSoldier(g, w, a, sil) {
+  if (!VIL.skel) return drawVillain(g, w, a, sil);
   const x = soldierX(w);
   if (w < 3.0) { if (!sil) shadow(g, x - 4, 22); drawSkel(g, SKEL.walkY, Math.floor(a * 8) % 4, x); return; }
   if (w < HIT) { if (!sil) shadow(g, x - 4, 22); drawSkel(g, SKEL.idleY, Math.floor(w * 8) % 4, x); return; }
@@ -269,40 +239,129 @@ function drawSoldier(g, w, a, sil) {
   else g.drawImage(IMG.death, f * DEATH.w, 0, DEATH.w, DEATH.h, -DEATH.ax, -DEATH.ay, DEATH.w, DEATH.h);
   g.restore();
 }
+// The villains are the hero sheet in their own colours, facing left (mirrored about their feet). They run in on the
+// sheet's run row with the weapon slung on the back, then wait in the shoulder frames with it in hand. When the head
+// comes off, the frame he stood in is split in two (js/cast.js: the head rows): the body staggers, its knees buckle,
+// it pitches forward and drops, the weapon falls from his hand; the head and what he wore on it fly.
+const VF = Math.floor(HIT * 6) % 4;                    // the idle frame he is in when struck
+const VB = { w: 100, h: 84, ox: 35, oy: 32 };          // the offscreen body: frame top-left at (ox, oy)
+const VBX = SX - 12, VBY = GROUND - 43;                // his shoulder frame's top-left (before mirroring about SX)
+const T_ARRIVE = 3.0;
+function mirrorAt(g, x) { g.translate(2 * x, 0); g.scale(-1, 1); }
+function drawVillain(g, w, a, sil) {
+  const C = VIL, P = POSES[C.pose];
+  if (w < T_ARRIVE) { // running in, the weapon on his back
+    const x = soldierX(w), f = Math.floor(a * 12) % RUN.n, bx = Math.round(x - RUN.ax), by = GROUND - RUN.ay[f], [ex, ey] = RUN_EYE[f];
+    if (!sil) shadow(g, x + 1, 22);
+    g.save(); mirrorAt(g, x);
+    drawBlade(g, bx + ex - 3, by + ey + 5, Math.PI - 1.0, C.blade, 1, -1, sil ? '#000' : null, { a });
+    g.drawImage(C.sheet, f * RUN.w, RUN.y, RUN.w, RUN.h, bx, by, RUN.w, RUN.h);
+    for (const layer of ['back', 'body', 'head']) drawAcc(g, C, layer, bx + ex, by + ey, a, sil);
+    g.restore();
+    return;
+  }
+  if (w < SEP) { // waiting, weapon in hand; frozen in frame VF from the strike on
+    if (!sil) shadow(g, SX + 1, 20);
+    g.save(); mirrorAt(g, SX);
+    drawFigure(g, C, w < HIT ? Math.floor(w * 6) % 4 : VF, VBX, VBY, P.fist, P.ang, { sil, a, ground: GROUND });
+    g.restore();
+    if (w >= HIT) drawCutLine(g, w, SX, sil);
+    return;
+  }
+  // headless: the body (rendered once into VBODY) staggers back, sinks at the knees and pitches forward onto the
+  // grass; the weapon slips from his hand and drops flat
+  const xs = SX + sStagger(w), sink = Math.round(3 * ease((w - SEP - 0.22) / (FALL - SEP - 0.22)));
+  const tk = w < FALL ? 0 : clamp((w - FALL) / FALL_D), tip = -(Math.PI / 2 - 0.06) * tk * tk;
+  const land = w >= FALL + FALL_D, pivot = xs - 12, T_DROP = FALL - 0.05, holding = w < T_DROP;
+  if (!sil) shadow(g, land ? xs - 32 : xs + 1 - tk * 16, land ? 46 : 20 + tk * 16);
+  g.save();
+  g.beginPath(); g.rect(-1000, -1000, 4000, 1000 + GROUND + 1); g.clip();
+  const flat = sil ? '#000' : null, [wx, wy] = VFIST;
+  if (!holding) { // the dropped weapon, falling flat
+    // it turns the short way to lie flat: pointing forward (0, its broad side then hangs below the edge) or back (pi)
+    const k = clamp((w - T_DROP) / 0.3), e = k * k, a0 = P.ang, wrap = (v) => ((v % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const d0 = wrap(-a0), dP = wrap(Math.PI - a0), back = Math.abs(dP) < Math.abs(d0), a1 = a0 + (back ? dP : d0);
+    const y1 = back ? GROUND - 2 : GROUND - 1 - C.blade.w - Math.ceil(C.blade.curve || 0);
+    g.save(); mirrorAt(g, xs);
+    drawBlade(g, wx - 3 * e, lerp(wy + sink, y1, e), lerp(a0, a1, e), C.blade, 1, -1, flat, { a, glowK: 1 - 0.6 * e });
+    g.restore();
+  }
+  g.save(); g.imageSmoothingEnabled = false;          // rotated, it stays whole pixels
+  const flatten = 1 - 0.4 * tk * tk;                  // lying, the cloaked body settles flatter than it stood wide
+  g.translate(pivot, GROUND); g.scale(1, flatten); g.rotate(tip); g.translate(-pivot, -GROUND);
+  if (land) g.translate(0, Math.round(-2 * Math.max(0, Math.sin((w - FALL - FALL_D) * 30)) * Math.exp(-(w - FALL - FALL_D) * 12)));
+  mirrorAt(g, xs);
+  const X = VBX - VB.ox, Y = VBY - VB.oy, cut = VB.oy + 30;   // the legs below row 30 of the frame keep their place
+  g.drawImage(VBODY, 0, cut, VB.w, VB.h - cut, X, Y + cut, VB.w, VB.h - cut);
+  g.drawImage(VBODY, 0, 0, VB.w, cut, X, Y + sink, VB.w, cut);
+  g.restore();
+  if (holding) { // still in his hand: the blade over the body, the fist over the hilt
+    g.save(); mirrorAt(g, xs);
+    drawBlade(g, wx, wy + sink, P.ang, C.blade, 1, -1, flat, { a });
+    drawFist(g, C, wx, wy + sink, sil);
+    g.restore();
+  }
+  g.restore();
+}
+let VBODY = null, VHEAD = null, VFIST = [0, 0];
+function prepareVillain() { // the struck frame split into body and head, the qi aimed at his neck, the head's flight
+  if (VIL.skel) { aimQi(GROUND - 42); simHead(SX - 6.5, GROUND - 46, GROUND - 4); return; }
+  const P = POSES[VIL.pose], a = HIT;
+  VBODY = document.createElement('canvas'); VBODY.width = VB.w; VBODY.height = VB.h;
+  const b = VBODY.getContext('2d');
+  const fr = drawFigure(b, VIL, VF, VB.ox, VB.oy, P.fist, P.ang, { part: 'body', a, blade: false });
+  VFIST = [fr.fx - VB.ox + VBX, fr.fy - VB.oy + VBY];      // his fist, in the (unmirrored) frame coordinates
+  const hc = document.createElement('canvas'); hc.width = 48; hc.height = 48;
+  const h = hc.getContext('2d'), ox = 14, oy = 18;      // the frame's top-left inside the head canvas
+  drawFigure(h, VIL, VF, ox, oy, P.fist, P.ang, { part: 'head', a });
+  // crop to what is there, and remember where its middle was in the world
+  const d = h.getImageData(0, 0, 48, 48).data; let x0 = 48, y0 = 48, x1 = -1, y1 = -1;
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (d[(y * 48 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const w = x1 - x0 + 1, hh = y1 - y0 + 1;
+  VHEAD = document.createElement('canvas'); VHEAD.width = w; VHEAD.height = hh;
+  VHEAD.getContext('2d').drawImage(hc, x0, y0, w, hh, 0, 0, w, hh);
+  const cx = x0 + w / 2 - ox, cy = y0 + hh / 2 - oy;          // its middle, relative to the frame's top-left
+  const [, hy] = HEADO[VF], neck = VBY + 13 + hy;
+  aimQi(neck - 1);
+  simHead(2 * SX - (VBX + cx), VBY + cy, GROUND - 5);
+}
 function drawCutLine(g, w, x, sil) {
   // the thin line of the cut across his neck: bright in the strike, then again just before the head slides
   let k = 0;
   if (w === HIT) k = 1;
   else if (w >= SEP - 0.3) k = clamp((w - (SEP - 0.3)) / 0.25);
   if (k <= 0) return;
-  const y = GROUND - 41, len = Math.round(13 * k);
+  const y = Q_HIT[1] + 1, len = Math.round(13 * k);
   g.fillStyle = sil ? '#000' : '#ffffff';
   for (let i = 0; i < len; i++) g.fillRect(x - 14 + i, y + Math.round(i * -0.2) + 1, 1, 1);
   if (!sil && w !== HIT) { g.fillStyle = '#ff5060'; for (let i = 0; i < len; i += 2) g.fillRect(x - 14 + i, y + Math.round(i * -0.2) + 2, 1, 1); }
 }
-// the head's flight, worked out once: thrown up and back, tumbling, two bounces, a roll
-const HEADPATH = [], BOUNCES = [];
-(function simHead() {
-  let x = SX - 6.5, y = GROUND - 46, vx = 52, vy = -150, r = 0, vr = 13; const dt = 1 / 240;
+// the head's flight, worked out when he is picked: thrown up and back, tumbling, two bounces, a roll
+let HEADPATH = [], BOUNCES = [];
+function simHead(x, y, rest) {
+  HEADPATH = []; BOUNCES = [];
+  let vx = 52, vy = -150, r = 0, vr = 13; const dt = 1 / 240;
   for (let i = 0; i < 240 * 9; i++) {
     HEADPATH.push([x, y, r]);
     vy += 520 * dt; x += vx * dt; y += vy * dt; r += vr * dt;
-    if (y > GROUND - 4) { y = GROUND - 4; if (vy > 45) { BOUNCES.push([i * dt, Math.min(1, vy / 300)]); vy = -vy * 0.36; vx *= 0.55; vr *= 0.45; } else { vy = 0; vx *= Math.pow(0.02, dt); vr = vx / 4.5; } }
+    if (y > rest) { y = rest; if (vy > 45) { BOUNCES.push([i * dt, Math.min(1, vy / 300)]); vy = -vy * 0.36; vx *= 0.55; vr *= 0.45; } else { vy = 0; vx *= Math.pow(0.02, dt); vr = vx / 4.5; } }
   }
-})();
+}
 function drawHead(g, w, sil) {
   if (w < SEP) return;
   const [x, y, r] = HEADPATH[Math.min(HEADPATH.length - 1, Math.floor((w - SEP) * 240))];
   if (!sil) shadow(g, x, 7, 0.35);
   g.save(); g.translate(Math.round(x * 1) + 0.5, Math.round(y)); g.rotate(Math.round(r / (Math.PI / 8)) * (Math.PI / 8)); g.scale(-1, 1);
-  g.drawImage(ART.head, -5.5, -5);
+  if (!VIL.skel) g.imageSmoothingEnabled = false;
+  if (VIL.skel) g.drawImage(ART.head, -5.5, -5);
+  else g.drawImage(VHEAD, -Math.round(VHEAD.width / 2), -Math.round(VHEAD.height / 2));
   g.restore();
 }
 function drawSpray(g, w) { // a short dark-red pixel spray and a few drops on the grass
   if (w < SEP) return;
   for (let i = 0; i < 18; i++) {
     const ts = SEP + i * 0.022, age = w - ts; if (age < 0) continue;
-    const x0 = SX - 7 + sStagger(ts) + (rnd(i) - 0.5) * 3, y0 = GROUND - 41;
+    const x0 = SX - (VIL.skel ? 7 : 4) + sStagger(ts) + (rnd(i) - 0.5) * 3, y0 = Q_HIT[1] + 1;
     const vx = 8 + rnd(i + 5) * 46, vy = -45 - rnd(i + 9) * 70, g2 = 420;
     let x = x0 + vx * age, y = y0 + vy * age + 0.5 * g2 * age * age, landed = false;
     if (y >= GROUND - 1 + (i % 3)) { // where it landed
@@ -315,9 +374,9 @@ function drawSpray(g, w) { // a short dark-red pixel spray and a few drops on th
 }
 function drawDust(g, w) { // the puff when the body hits the ground
   const t0 = FALL + FALL_D; if (w < t0 || w > t0 + 1.2) return; // around the heap
-  const age = w - t0;
+  const age = w - t0, cx = VIL.skel ? SX - 8 : SX - 34, spread = VIL.skel ? 36 : 48;
   for (let i = 0; i < 22; i++) {
-    const dir = i % 2 ? 1 : -1, sp = 10 + rnd(i + 40) * 30, x = SX - 8 + (rnd(i + 41) - 0.5) * 36 + dir * sp * age * (1 - age * 0.4), y = GROUND - 1 - rnd(i + 42) * 4 - age * (6 + rnd(i + 43) * 8);
+    const dir = i % 2 ? 1 : -1, sp = 10 + rnd(i + 40) * 30, x = cx + (rnd(i + 41) - 0.5) * spread + dir * sp * age * (1 - age * 0.4), y = GROUND - 1 - rnd(i + 42) * 4 - age * (6 + rnd(i + 43) * 8);
     g.globalAlpha = 0.55 * (1 - age / 1.2); px(g, x, y, '#7d8fa8');
   }
   g.globalAlpha = 1;
@@ -377,7 +436,9 @@ function makeVignette() {
 }
 
 // ---- the camera: wide, a close shot on him while he speaks, wide again for the cut
+let camOverride = null;                              // __sq.cam(z, x, y): a close look for screenshots
 function camera(t) {
+  if (camOverride) return camOverride;
   if (started && t >= 3.7 && t < 8.35) { const p = (t - 3.7) / 4.65; return { z: 2, fx: 103 + 12 * p, fy: 117 }; }
   return { z: 1, fx: VW / 2, fy: VH / 2 };
 }
@@ -445,6 +506,22 @@ function drawEnding(r, t) {
     V.fillText('Old feuds will not be undone — a life is taken within a hundred paces.', r.x + r.w / 2, y + cs * 1.05);
     V.restore();
   }
+  const k2 = clamp((t - T_END - 2.1) / 0.8); // and who met here
+  if (k2 > 0) {
+    V.save(); V.globalAlpha = k2 * 0.7; V.fillStyle = '#d8c8a4'; V.textAlign = 'center'; V.textBaseline = 'middle';
+    V.font = `${Math.round(r.h * 0.03)}px ${KAI}`;
+    V.fillText(`${HERO.title} ${HERO.name}　對　${VIL.title} ${VIL.name}`, r.x + r.w / 2, y + cs * 1.75);
+    V.restore();
+  }
+}
+// their names, small, under each of them as the scene opens
+function drawNames(r, t, s) {
+  if (!started || t > 3.5) return;
+  V.save(); V.textAlign = 'center'; V.textBaseline = 'top'; V.font = `${Math.max(10, Math.round(r.h * 0.03))}px ${KAI}`; V.fillStyle = '#d8ccb0';
+  const out = 1 - clamp((t - 3.0) / 0.5), y = r.y + (GROUND + 8) * s;
+  V.globalAlpha = 0.75 * clamp((t - 0.9) / 0.6) * out; if (V.globalAlpha > 0) V.fillText(`${HERO.title}・${HERO.name}`, r.x + HX * s, y);
+  V.globalAlpha = 0.75 * clamp((t - 2.3) / 0.6) * out; if (V.globalAlpha > 0) V.fillText(`${VIL.title}・${VIL.name}`, r.x + soldierX(t) * s, y);
+  V.restore();
 }
 
 // ---- putting it on screen
@@ -469,37 +546,41 @@ function present(t) {
   // letterbox
   const bar = Math.round(r.h * 0.12 * (started ? ease((t - 3.0) / 0.6) : 0));
   if (bar > 0) { V.fillStyle = '#000'; V.fillRect(r.x, r.y, r.w, bar); V.fillRect(r.x, r.y + r.h - bar, r.w, bar); }
+  drawNames(r, t, s);
   drawRecital(r, t);
   drawEnding(r, t);
   V.restore();
 }
 
-// ---- the timeline
-const EVENTS = [
-  [0.0, () => AU.startWind()],
-  [3.02, () => AU.drum(0.7)],
-  [T_TEXT1, () => AU.say(LINE1)],
-  [T_TEXT2, () => AU.say(LINE2)],
-  [T_PULL, () => AU.shing()],                                  // the blade drawn out of the earth
-  [T_OUT + 0.1, () => AU.whoosh(0.3, 300, 1800, 0.35)],         // swung back over his shoulder
-  [T_ON - 0.05, () => AU.click()],
-  [T_SEAL, () => { AU.drum(0.45); AU.click(); }],
-  [T_TURN - 0.03, () => AU.whoosh(0.15, 600, 2600, 0.4)],       // he spins round
-  [8.36, () => AU.drum(0.9)],
-  [8.48, () => AU.shing()],
-  [8.95, () => AU.whoosh(0.22, 400, 3200, 0.6)],
-  [QI0 - 0.02, () => AU.qiFly()],
-  [HIT, () => AU.slash()],
-  [RT(SEP - 0.3), () => AU.ting()],
-  [RT(SEP), () => AU.pop()],
-  ...BOUNCES.map(([b, v]) => [RT(SEP + b), () => AU.knock(0.15 + 0.35 * v)]),
-  [RT(11.1), () => AU.whoosh(0.25, 500, 2200, 0.25)],
-  [RT(11.38), () => AU.click()],
-  [RT(FALL + FALL_D), () => AU.thud()],
-  [RT(T_AWAY), () => AU.whoosh(0.2, 400, 1600, 0.25)],          // and turns his back again
-  [T_END, () => AU.drum(0.6)],
-  [16.5, () => AU.stopWind()],
-].sort((a, b) => a[0] - b[0]);
+// ---- the timeline (rebuilt when the opponent changes: his head's bounces knock on the grass)
+let EVENTS = [];
+function buildEvents() {
+  EVENTS = [
+    [0.0, () => AU.startWind()],
+    [3.02, () => AU.drum(0.7)],
+    [T_TEXT1, () => AU.say(LINE1)],
+    [T_TEXT2, () => AU.say(LINE2)],
+    [T_PULL, () => AU.shing()],                                  // the blade drawn out of the earth
+    [T_OUT + 0.1, () => AU.whoosh(0.3, 300, 1800, 0.35)],         // swung back over his shoulder
+    [T_ON - 0.05, () => AU.click()],
+    [T_SEAL, () => { AU.drum(0.45); AU.click(); }],
+    [T_TURN - 0.03, () => AU.whoosh(0.15, 600, 2600, 0.4)],       // he spins round
+    [8.36, () => AU.drum(0.9)],
+    [8.48, () => AU.shing()],
+    [8.95, () => AU.whoosh(0.22, 400, 3200, 0.6)],
+    [QI0 - 0.02, () => AU.qiFly()],
+    [HIT, () => AU.slash()],
+    [RT(SEP - 0.3), () => AU.ting()],
+    [RT(SEP), () => AU.pop()],
+    ...BOUNCES.map(([b, v]) => [RT(SEP + b), () => AU.knock(0.15 + 0.35 * v)]),
+    [RT(11.1), () => AU.whoosh(0.25, 500, 2200, 0.25)],
+    [RT(11.38), () => AU.click()],
+    [RT(FALL + FALL_D), () => AU.thud()],
+    [RT(T_AWAY), () => AU.whoosh(0.2, 400, 1600, 0.25)],          // and turns his back again
+    [T_END, () => AU.drum(0.6)],
+    [16.5, () => AU.stopWind()],
+  ].sort((a, b) => a[0] - b[0]);
+}
 function musicLevel(t) {
   if (t < 2.5) return 0.55 * t / 2.5;
   if (t < 3.9) return 0.55;
@@ -511,17 +592,84 @@ function musicLevel(t) {
 }
 
 let t = 0, amb = 0, ambBase = 0, playing = false, started = false, next = 0, frozen = false;
-const startEl = document.getElementById('start'), replayEl = document.getElementById('replay'), sndEl = document.getElementById('snd');
+const startEl = document.getElementById('start'), endEl = document.getElementById('endbtns'), sndEl = document.getElementById('snd');
 function begin() {
   AU.unlock(); AU.stopAll(); AU.musicStart();
   t = 0; next = 0; ambBase = amb; playing = true; started = true; frozen = false;
-  startEl.hidden = true; replayEl.hidden = true;
+  startEl.hidden = true; endEl.hidden = true;
 }
-startEl.addEventListener('click', begin);
-replayEl.addEventListener('click', (e) => { e.stopPropagation(); begin(); });
+function toPicker() { // 換人: back to the title screen to choose again
+  AU.stopAll(); AU.stopWind();
+  t = 0; next = 0; playing = false; started = false; frozen = false;
+  endEl.hidden = true; startEl.hidden = false;
+}
+document.getElementById('play').addEventListener('click', (e) => { e.stopPropagation(); begin(); });
+document.getElementById('replay').addEventListener('click', (e) => { e.stopPropagation(); begin(); });
+document.getElementById('swap').addEventListener('click', (e) => { e.stopPropagation(); toPicker(); });
 sndEl.addEventListener('click', (e) => { e.stopPropagation(); AU.unlock(); AU.setMuted(!AU.isMuted()); sndEl.textContent = AU.isMuted() ? '🔇' : '🔊'; });
-window.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && (!started || !replayEl.hidden)) begin(); });
+window.addEventListener('keydown', (e) => {
+  const onPicker = !startEl.hidden;
+  if (onPicker && /^Arrow/.test(e.key)) { e.preventDefault(); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') step('h', e.key === 'ArrowLeft' ? -1 : 1); else step('v', e.key === 'ArrowUp' ? -1 : 1); return; }
+  if ((e.key === ' ' || e.key === 'Enter') && (onPicker || !endEl.hidden)) { e.preventDefault(); begin(); }
+});
 window.addEventListener('resize', resize);
+
+// ---- choosing the pair: the default is a random pair each load, unless the viewer chose one (remembered)
+const STORE = 'swordqi.pick';
+let pickH = 0, pickV = 0;
+const CAST = new Map();                 // built characters by id (palette-remapped sheets)
+function cast(spec, full) {
+  let C = CAST.get(spec.id);
+  if (!C || (full && !C.sheet && !spec.skel)) { C = buildChar(spec, IMG, full ? ART.heroClean : null); CAST.set(spec.id, C); }
+  return C;
+}
+function save(mode) { try { localStorage.setItem(STORE, JSON.stringify({ h: HEROES[pickH].id, v: VILLAINS[pickV].id, mode })); } catch (e) { /* storage blocked */ } }
+function load() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+const ri = (n) => Math.floor(Math.random() * n);
+function setPair(h, v) {
+  pickH = (h + HEROES.length) % HEROES.length; pickV = (v + VILLAINS.length) % VILLAINS.length;
+  HERO = cast(HEROES[pickH], true); VIL = cast(VILLAINS[pickV], true);
+  prepareVillain(); buildEvents(); next = 0;
+  renderPicker();
+}
+let HERO = null, VIL = null;
+function step(side, d) { if (side === 'h') setPair(pickH + d, pickV); else setPair(pickH, pickV + d); save('fixed'); }
+// the little portraits on the title screen: each one standing as he does in the scene
+function portrait(cv, spec) {
+  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
+  const C = cast(spec, false), bx = 15, by = 6;
+  g.save();
+  if (spec.skel) { g.translate(30, by + 46); g.scale(-1, 1); g.drawImage(IMG.skel, 0, SKEL.idleY, SKEL.w, SKEL.h, -SKEL.ax, -SKEL.h, SKEL.w, SKEL.h); }
+  else if (spec.side === 'hero') drawFigure(g, C, 0, bx, by, [24, 11], SH, { a: 0 });
+  else { const P = POSES[spec.pose]; g.translate(60, 0); g.scale(-1, 1); drawFigure(g, C, 0, bx + 3, by, P.fist, P.ang, { a: 0, ground: by + 43 }); }
+  g.restore();
+}
+const cards = { h: document.querySelector('.card[data-side="h"]'), v: document.querySelector('.card[data-side="v"]') };
+function renderPicker() {
+  for (const side of ['h', 'v']) {
+    const list = side === 'h' ? HEROES : VILLAINS, i = side === 'h' ? pickH : pickV, spec = list[i], el = cards[side];
+    portrait(el.querySelector('canvas'), spec);
+    el.querySelector('.ttl').textContent = spec.title;
+    el.querySelector('.nm').textContent = spec.name;
+    el.querySelector('.num').textContent = `${i + 1} / ${list.length}`;
+    el.querySelector('canvas').title = spec.look;
+  }
+}
+for (const side of ['h', 'v']) {
+  const el = cards[side];
+  el.querySelectorAll('.arr').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); step(side, Number(b.dataset.d)); }));
+  el.querySelector('canvas').addEventListener('click', (e) => { e.stopPropagation(); step(side, 1); });
+}
+document.getElementById('rand').addEventListener('click', (e) => { e.stopPropagation(); setPair(ri(HEROES.length), ri(VILLAINS.length)); save('random'); });
+function initialPair() {
+  const q = new URLSearchParams(location.search), find = (list, k) => { if (k == null) return -1; const n = Number(k); if (Number.isInteger(n) && n >= 1 && n <= list.length) return n - 1; return list.findIndex((c) => c.id === k); };
+  let h = find(HEROES, q.get('h')), v = find(VILLAINS, q.get('v'));
+  const st = load();
+  if (st && st.mode === 'fixed') { if (h < 0) h = HEROES.findIndex((c) => c.id === st.h); if (v < 0) v = VILLAINS.findIndex((c) => c.id === st.v); }
+  if (h < 0) h = ri(HEROES.length);
+  if (v < 0) v = ri(VILLAINS.length);
+  return [h, v];
+}
 
 let last = performance.now();
 function frame(now) {
@@ -532,7 +680,7 @@ function frame(now) {
     while (next < EVENTS.length && EVENTS[next][0] <= nt) { if (EVENTS[next][0] > t || (t === 0 && EVENTS[next][0] === 0)) EVENTS[next][1](); next++; }
     t = nt;
     AU.musicVolume(musicLevel(t));
-    if (t >= T_REPLAY && replayEl.hidden) replayEl.hidden = false;
+    if (t >= T_REPLAY && endEl.hidden) endEl.hidden = false;
     if (t >= T_STOP) playing = false;
   }
   const a = started ? (frozen ? t : ambBase + W(t)) : amb;
@@ -544,13 +692,18 @@ function frame(now) {
 resize();
 loadArt(SOLDIER_FRAME).then(() => {
   vignette = makeVignette();
+  setPair(...initialPair());
   document.body.classList.add('ready');
   requestAnimationFrame(frame);
 }).catch((e) => { console.error(e); });
 
 // for screenshots and tests: jump to any moment of the scene
 window.__sq = {
-  seek(time) { started = true; playing = false; frozen = true; t = time; startEl.hidden = true; replayEl.hidden = time < T_REPLAY; },
+  seek(time) { started = true; playing = false; frozen = true; t = time; startEl.hidden = true; endEl.hidden = time < T_REPLAY; },
   play() { begin(); },
+  pick(h, v) { setPair(h, v); return [HEROES[pickH].id, VILLAINS[pickV].id]; },   // by index (0-based)
+  picker() { toPicker(); },
+  cam(z, fx, fy) { camOverride = z ? { z, fx, fy } : null; },
+  cast: { heroes: HEROES.map((c) => [c.id, c.title, c.name]), villains: VILLAINS.map((c) => [c.id, c.title, c.name]) },
   times: { HIT, FZ, SEP: RT(SEP), FALL: RT(FALL), END: T_END },
 };
