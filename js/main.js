@@ -104,19 +104,21 @@ function drawBlade(g, fx, fy, ang, alpha = 1, shine = -1, color = null) {
   for (let s = -4; s <= 1; s += 0.5) px(g, fx + dx * s, fy + dy * s, color || (s < -3 ? '#ffcc61' : '#3a1410'));
   g.globalAlpha = 1;
 }
-// his front arm, raised: upper arm from the shoulder down to the elbow, forearm back up to the fist
+// his front arm: upper arm from the shoulder to the elbow, forearm to the fist. With the fist low (on the planted
+// sword's hilt) the arm hangs nearly straight; raised to his shoulder it bends, the elbow out in front of his chest.
 function drawArm(g, bx, by, fx, fy, sil) {
   const D = sil ? '#000' : '#130a1b', B = sil ? '#000' : '#983e1d', S = sil ? '#000' : '#671915', O = sil ? '#000' : '#bc6c17';
-  const ex = bx + 25, ey = by + 19;                     // the elbow, out in front of his chest
+  const sx = bx + 21, sy = by + 15, bend = clamp((by + 18 - fy) / 6);
+  const ex = lerp((sx + fx) / 2 + 1, bx + 25 + (fx - bx - 24) * 0.5, bend), ey = lerp((sy + fy) / 2 + 1, Math.min(by + 21, fy + 8), bend);
   for (let k = 0; k <= 1; k += 0.1) {                   // the sleeve, three pixels thick
-    const x = lerp(bx + 21, ex, k), y = lerp(by + 15, ey, k);
-    px(g, x, y, D); px(g, x + 1, y, D); px(g, x - 1, y + 1, D);
+    const x = lerp(sx, ex, k), y = lerp(sy, ey, k);
+    px(g, x, y, D); px(g, x + 1, y, D); px(g, x - 1, y + 1, D); px(g, x + 2, y, sil ? '#000' : '#3b2a4e');  // moonlit edge
   }
-  for (let k = 0; k <= 1; k += 0.1) {                   // the leather bracer up to the wrist
+  for (let k = 0; k <= 1; k += 0.1) {                   // the leather bracer down or up to the wrist
     const x = lerp(ex, fx + 1, k), y = lerp(ey, fy + 2, k);
     px(g, x, y, S); px(g, x + 1, y, B); px(g, x + 2, y, S);
   }
-  px(g, ex + 1, ey - 2, O); px(g, ex + 1, ey - 3, O);   // a glint of the bracer's buckle
+  px(g, ex + 1, ey - 1, O);                             // a glint of the bracer's buckle
 }
 function drawFist(g, fx, fy, sil) {
   const B = sil ? '#000' : '#983e1d', S = sil ? '#000' : '#671915', O = sil ? '#000' : '#bc6c17';
@@ -126,11 +128,24 @@ function drawFist(g, fx, fy, sil) {
   g.fillStyle = H; g.fillRect(x - 1, y - 1, 3, 1);      // the knuckles catching the moonlight
   g.fillStyle = O; g.fillRect(x - 1, y, 1, 1);
 }
+// The choreography. He stands with his back to the soldier, his sword planted in the earth before him, his hand on
+// the hilt. As he speaks he draws it out of the ground and swings it back onto his shoulder. Just before the cut he
+// spins round to face the soldier; after the kill he lays the blade on his shoulder again and turns his back.
+// fist positions are relative to his sprite's top-left; flip = facing away (left).
+const PLANT = [25, 21], DRAWN = [26, 7], REST = [24, 11];
+const T_PULL = 4.45, T_OUT = 4.95, T_ON = 5.8, T_TURN = 8.8, T_AWAY = 12.1;
+const UP = Math.PI / 2, SH2 = SH + 2 * Math.PI;      // pointing down into the ground; and the shoulder angle, unwrapped
 function heroPose(w, a) {
   const frame = Math.floor(a * 6) % 4;
+  if (w < T_PULL) return { kind: 'shoulder', frame, fist: PLANT, ang: UP, flip: true };
+  if (w < T_OUT) { const k = ease((w - T_PULL) / (T_OUT - T_PULL)); return { kind: 'shoulder', frame, fist: [PLANT[0], lerp(PLANT[1], DRAWN[1], k)], ang: UP, flip: true }; }
+  if (w < T_ON) {
+    const k = ease((w - T_OUT) / (T_ON - T_OUT));
+    return { kind: 'shoulder', frame, fist: [lerp(DRAWN[0], REST[0], k), lerp(DRAWN[1], REST[1], k)], ang: lerp(UP, SH2, k), flip: true, swing: k };
+  }
   if (w < 8.95) {
     const lift = w > 8.7 ? ease((w - 8.7) / 0.25) * 0.35 : 0;   // the blade rises off the shoulder
-    return { kind: 'shoulder', frame, ang: SH + lift };
+    return { kind: 'shoulder', frame, fist: REST, ang: SH + lift, flip: w < T_TURN, turn: w >= T_TURN };
   }
   if (w < 9.03) return { kind: 'attack', i: 0 };
   if (w < 9.10) return { kind: 'attack', i: 1 };
@@ -138,8 +153,8 @@ function heroPose(w, a) {
   if (w < 10.95) return { kind: 'attack', i: 3 };
   if (w < 11.03) return { kind: 'attack', i: 4 };
   if (w < 11.10) return { kind: 'attack', i: 5 };
-  if (w < 11.38) { const k = ease((w - 11.10) / 0.28); return { kind: 'shoulder', frame, ang: lerp(0.15, SH, k), trail: true, k }; }
-  return { kind: 'shoulder', frame, ang: SH };
+  if (w < 11.38) { const k = ease((w - 11.10) / 0.28); return { kind: 'shoulder', frame, fist: REST, ang: lerp(0.15, SH, k), trail: true, k }; }
+  return { kind: 'shoulder', frame, fist: REST, ang: SH, flip: w >= T_AWAY, turn: w >= T_AWAY && w < T_AWAY + 0.12 };
 }
 function drawHero(g, w, a, t, sil) {
   const p = heroPose(w, a);
@@ -156,14 +171,19 @@ function drawHero(g, w, a, t, sil) {
     return;
   }
   const f = p.frame, bx = HX - 12, by = GROUND - 43, [fx0, fy0] = FIST[f], [hx, hy] = HEADO[f];
-  // his hand holds the hilt up by his shoulder, the arm bent beneath it
-  const fx = bx + 24 + fx0, fy = by + 11 + fy0;
+  const fx = bx + p.fist[0] + fx0, fy = by + p.fist[1] + fy0;
+  g.save();
+  if (p.flip) { g.translate(2 * (bx + 15), 0); g.scale(-1, 1); }   // mirrored about his middle: his back to the soldier
   g.drawImage(IMG.shoulder, f * 30, 0, 30, 43, bx, by, 30, 43);
   drawArm(g, bx + fx0, by + fy0, fx, fy, sil);
   if (p.trail && !sil) for (let j = 4; j >= 1; j--) drawBlade(g, fx, fy, lerp(0.15, SH, ease(p.k - j * 0.07)), 0.18 * (5 - j) / 4, -1, '#a8d4ff');
+  if (p.swing > 0.05 && p.swing < 0.95 && !sil) for (let j = 3; j >= 1; j--) drawBlade(g, fx, fy, p.ang - j * 0.22, 0.12 * (4 - j), -1, '#a8d4ff');
   let shine = -1;
-  for (const s of [4.7, 7.1, 8.48]) if (t >= s && t < s + 0.4) shine = (t - s) / 0.4;
+  for (const s of [6.1, 7.1, 8.48]) if (t >= s && t < s + 0.4) shine = (t - s) / 0.4;
+  g.save(); g.beginPath(); g.rect(-1000, -1000, 4000, 1000 + GROUND + 1); g.clip();   // the point, while planted, is in the earth
   drawBlade(g, fx, fy, p.ang, 1, shine, sil ? '#000' : null);
+  g.restore();
+  if (p.ang === UP && !sil) { px(g, fx + 0, GROUND, '#2a2a36'); px(g, fx - 2, GROUND, '#2a2a36'); px(g, fx + 2, GROUND, '#2a2a36'); }  // churned earth round the blade
   // the face goes back over the blade, so it lies behind his neck; then the fist on top of the hilt
   g.drawImage(IMG.shoulder, f * 30 + 11, 0, 10, 12 + hy, bx + 11, by, 10, 12 + hy);
   drawFist(g, fx, fy, sil);
@@ -178,6 +198,12 @@ function drawHero(g, w, a, t, sil) {
     const k = Math.sin(shine * Math.PI), tx = fx + Math.cos(p.ang) * 34, ty = fy + Math.sin(p.ang) * 34, r = Math.round(1 + k * 4);
     g.globalAlpha = k; g.fillStyle = '#ffffff';
     g.fillRect(Math.round(tx) - r, Math.round(ty), 2 * r + 1, 1); g.fillRect(Math.round(tx), Math.round(ty) - r, 1, 2 * r + 1);
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  if (p.turn && !sil) { // the spin: a few speed streaks of his cloak
+    g.globalAlpha = 0.5; g.fillStyle = '#ed053e';
+    for (let i = 0; i < 4; i++) g.fillRect(bx - 4 + i * 2, by + 16 + i * 5, 10 + i * 3, 1);
     g.globalAlpha = 1;
   }
 }
@@ -454,7 +480,11 @@ const EVENTS = [
   [3.02, () => AU.drum(0.7)],
   [T_TEXT1, () => AU.say(LINE1)],
   [T_TEXT2, () => AU.say(LINE2)],
+  [T_PULL, () => AU.shing()],                                  // the blade drawn out of the earth
+  [T_OUT + 0.1, () => AU.whoosh(0.3, 300, 1800, 0.35)],         // swung back over his shoulder
+  [T_ON - 0.05, () => AU.click()],
   [T_SEAL, () => { AU.drum(0.45); AU.click(); }],
+  [T_TURN - 0.03, () => AU.whoosh(0.15, 600, 2600, 0.4)],       // he spins round
   [8.36, () => AU.drum(0.9)],
   [8.48, () => AU.shing()],
   [8.95, () => AU.whoosh(0.22, 400, 3200, 0.6)],
@@ -466,6 +496,7 @@ const EVENTS = [
   [RT(11.1), () => AU.whoosh(0.25, 500, 2200, 0.25)],
   [RT(11.38), () => AU.click()],
   [RT(FALL + FALL_D), () => AU.thud()],
+  [RT(T_AWAY), () => AU.whoosh(0.2, 400, 1600, 0.25)],          // and turns his back again
   [T_END, () => AU.drum(0.6)],
   [16.5, () => AU.stopWind()],
 ].sort((a, b) => a[0] - b[0]);

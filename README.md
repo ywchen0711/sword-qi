@@ -1,11 +1,11 @@
 # 劍氣 Sword Qi
 
-A 15-second pixel-art scene made with the art of *Moonshadow Castle II*: under the moon a swordsman rests his blade on his
-shoulder, speaks one line —
+A 15-second pixel-art scene made with the art of *Moonshadow Castle II*: under the moon a swordsman stands with his back to
+a skeleton soldier, his sword planted in the earth. As he speaks one line he draws it out and lays it on his shoulder —
 
 > 恩怨難以改　取命百步內
 
-— and a single crescent of sword-qi takes a skeleton soldier's head.
+— then spins round, and a single crescent of sword-qi takes the soldier's head.
 
 **Play:** on this repository's GitHub Pages site (tap to start; 🔊 toggles sound; "再看一次 Replay" at the end).
 
