@@ -9,7 +9,7 @@ const VW = 320, VH = 180, M = 10;            // view size, margin round it for t
 const GROUND = 150, HX = 92, SX = 226;       // the feet line, the swordsman, where the soldier stops
 const HIT = 9.34, FZ = 0.42;                 // the sword-qi strikes; the hit-stop freeze (real seconds)
 const QI0 = 9.14, SEP = 10.45, FALL = 11.1, FALL_D = 0.27;   // world times: qi leaves; head comes off; the body crumples; it hits the ground
-const LINE1 = '恩怨難以改', LINE2 = '取命百部內';
+const LINE1 = '恩怨難以改', LINE2 = '取命百步內';
 const T_TEXT1 = 3.9, T_TEXT2 = 5.85, T_SEAL = 7.55, T_END = 12.9, T_REPLAY = 14.8, T_STOP = 18;
 const SOLDIER_FRAME = Math.floor(HIT * 8) % 4; // the idle frame he is in when struck (his head is cut from it)
 const KAI = '"DFKai-SB","BiauKai","Kaiti TC","STKaiti","KaiTi","TW-Kai","Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU","MingLiU",serif';
@@ -89,8 +89,8 @@ function drawMotes(g, a) {
 }
 
 // ---- the swordsman
-const SH = -Math.PI * 0.75;                          // the blade's angle resting on his shoulder (pointing up and back)
-const FIST = [[0, 0], [1, -2], [0, 0], [-1, 0]];      // per idle frame: where his fist moves
+const SH = -Math.PI + 0.3;                           // the blade's angle resting on his shoulder (lying back over it, tip up a little)
+const FIST = [[0, 0], [1, -1], [0, 0], [0, 0]];       // per idle frame: where his fist (and shoulder) move with his breathing
 const HEADO = [[0, 0], [1, -1], [0, 0], [1, 1]];      // and his head
 function drawBlade(g, fx, fy, ang, alpha = 1, shine = -1, color = null) {
   const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx, Ln = 34;
@@ -103,6 +103,28 @@ function drawBlade(g, fx, fy, ang, alpha = 1, shine = -1, color = null) {
   for (let k = -2; k <= 2; k += 0.5) px(g, fx + dx * 2 + nx * k, fy + dy * 2 + ny * k, color || '#ffcc61');
   for (let s = -4; s <= 1; s += 0.5) px(g, fx + dx * s, fy + dy * s, color || (s < -3 ? '#ffcc61' : '#3a1410'));
   g.globalAlpha = 1;
+}
+// his front arm, raised: upper arm from the shoulder down to the elbow, forearm back up to the fist
+function drawArm(g, bx, by, fx, fy, sil) {
+  const D = sil ? '#000' : '#130a1b', B = sil ? '#000' : '#983e1d', S = sil ? '#000' : '#671915', O = sil ? '#000' : '#bc6c17';
+  const ex = bx + 25, ey = by + 19;                     // the elbow, out in front of his chest
+  for (let k = 0; k <= 1; k += 0.1) {                   // the sleeve, three pixels thick
+    const x = lerp(bx + 21, ex, k), y = lerp(by + 15, ey, k);
+    px(g, x, y, D); px(g, x + 1, y, D); px(g, x - 1, y + 1, D);
+  }
+  for (let k = 0; k <= 1; k += 0.1) {                   // the leather bracer up to the wrist
+    const x = lerp(ex, fx + 1, k), y = lerp(ey, fy + 2, k);
+    px(g, x, y, S); px(g, x + 1, y, B); px(g, x + 2, y, S);
+  }
+  px(g, ex + 1, ey - 2, O); px(g, ex + 1, ey - 3, O);   // a glint of the bracer's buckle
+}
+function drawFist(g, fx, fy, sil) {
+  const B = sil ? '#000' : '#983e1d', S = sil ? '#000' : '#671915', O = sil ? '#000' : '#bc6c17';
+  const H = sil ? '#000' : '#e1924d', x = Math.round(fx), y = Math.round(fy);
+  g.fillStyle = S; g.fillRect(x - 2, y - 2, 5, 5);      // a dark rim so the glove stands out from the night
+  g.fillStyle = B; g.fillRect(x - 1, y - 1, 3, 3);
+  g.fillStyle = H; g.fillRect(x - 1, y - 1, 3, 1);      // the knuckles catching the moonlight
+  g.fillStyle = O; g.fillRect(x - 1, y, 1, 1);
 }
 function heroPose(w, a) {
   const frame = Math.floor(a * 6) % 4;
@@ -134,14 +156,17 @@ function drawHero(g, w, a, t, sil) {
     return;
   }
   const f = p.frame, bx = HX - 12, by = GROUND - 43, [fx0, fy0] = FIST[f], [hx, hy] = HEADO[f];
-  const fx = bx + 26 + fx0, fy = by + 25 + fy0;
+  // his hand holds the hilt up by his shoulder, the arm bent beneath it
+  const fx = bx + 24 + fx0, fy = by + 11 + fy0;
   g.drawImage(IMG.shoulder, f * 30, 0, 30, 43, bx, by, 30, 43);
+  drawArm(g, bx + fx0, by + fy0, fx, fy, sil);
   if (p.trail && !sil) for (let j = 4; j >= 1; j--) drawBlade(g, fx, fy, lerp(0.15, SH, ease(p.k - j * 0.07)), 0.18 * (5 - j) / 4, -1, '#a8d4ff');
   let shine = -1;
   for (const s of [4.7, 7.1, 8.48]) if (t >= s && t < s + 0.4) shine = (t - s) / 0.4;
   drawBlade(g, fx, fy, p.ang, 1, shine, sil ? '#000' : null);
-  // the head goes back over the blade, so it lies behind his neck
-  g.drawImage(IMG.shoulder, f * 30 + 11, 0, 14, 12 + hy, bx + 11, by, 14, 12 + hy);
+  // the face goes back over the blade, so it lies behind his neck; then the fist on top of the hilt
+  g.drawImage(IMG.shoulder, f * 30 + 11, 0, 10, 12 + hy, bx + 11, by, 10, 12 + hy);
+  drawFist(g, fx, fy, sil);
   if (!sil && w >= 8.48 && w < 8.9) { // his eye flashes red before the cut
     const k = Math.sin(clamp((w - 8.48) / 0.42) * Math.PI), ex = bx + 16 + hx, ey = by + 9 + hy;
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = k;

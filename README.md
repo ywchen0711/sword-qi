@@ -3,7 +3,7 @@
 A 15-second pixel-art scene made with the art of *Moonshadow Castle II*: under the moon a swordsman rests his blade on his
 shoulder, speaks one line —
 
-> 恩怨難以改　取命百部內
+> 恩怨難以改　取命百步內
 
 — and a single crescent of sword-qi takes a skeleton soldier's head.
 

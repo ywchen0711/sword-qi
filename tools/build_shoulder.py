@@ -32,6 +32,15 @@ for f in range(N):
                     px[x, y] = CLOAK + (255,)
             elif 23 <= y <= 29 and 9 <= x <= 13:  # the guard and the hand on it
                 px[x, y] = ARMOUR + (255,)
+    # take out his front forearm and fist (they hang down at his side): the page draws the arm raised, the hand
+    # holding the hilt up by his shoulder. Right of the gap between body and arm, everything below the elbow goes.
+    for y in range(16, 30):
+        if y < 19:
+            start = 22
+        else:
+            start = next((x for x in range(17, W) if not px[x, y][3]), W)
+        for x in range(start, W):
+            px[x, y] = (0, 0, 0, 0)
     out.paste(fr, (f * W, 0))
 out.save('assets/sprites/hero_shoulder.png')
 print('saved')
