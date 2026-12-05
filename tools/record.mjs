@@ -3,7 +3,7 @@
 // at ?mode=story&tale=...&record=1: the page plays the tale from the prologue to the last words by itself, with no
 // buttons on screen, and records its own canvas and sound (MediaRecorder, webm VP9 + Opus, js/story.js record()).
 // Each second's piece comes out through window.__recSink and is written to video/<tale>.webm as it arrives; then
-// ffmpeg makes the YouTube copy: H.264 High, yuv420p, constant 60 fps, CRF 16, AAC 48 kHz 320k, +faststart.
+// ffmpeg makes the YouTube copy: H.264 High, yuv420p, constant 30 fps (the canvas stream delivers 30), CRF 16, AAC 48 kHz 320k, +faststart.
 //   video/五嶽行_藍霞篇.mp4 / video/五嶽行_沈孤鴻篇.mp4, and video/<tale>_marks.json (when each chapter began)
 // The card, the narration and the lines are drawn into the canvas while recording (js/story.js recText).
 import { createRequire } from 'node:module';
@@ -58,7 +58,7 @@ writeFileSync(join(OUT, `${tale}_marks.json`), JSON.stringify(marks, null, 1));
 console.log(`\nrecorded ${(bytes / 1e6).toFixed(1)} MB (${state.mime}) in ${((Date.now() - t0) / 1000).toFixed(0)} s; state ${state.state}${state.error ? ' ' + state.error : ''}`);
 console.log(errors.length ? 'ERRORS: ' + errors.join(' | ') : 'no page errors');
 await b.close();
-execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', webm, '-vf', 'fps=60,scale=in_range=auto:out_range=tv,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'slow', '-crf', '16',
+execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', webm, '-vf', 'fps=30,scale=in_range=auto:out_range=tv,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'slow', '-crf', '16',
   '-c:a', 'aac', '-ar', '48000', '-b:a', '320k', '-movflags', '+faststart', mp4], { stdio: 'inherit' });
 console.log('wrote', mp4);
 console.log(marks.map((m) => `${new Date(m.t * 1000).toISOString().slice(14, 19)} ${m.num} ${m.peak}`).join('\n'));
